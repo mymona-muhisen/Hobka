@@ -1,5 +1,5 @@
 import { db, now } from './db';
-import { defaultCatalog, type Box, type Catalog, type Item } from '../config/catalog';
+import { defaultCatalog, laterDefaults, type Box, type Catalog, type Item } from '../config/catalog';
 
 interface Row { id: string; kind: 'item' | 'box'; data: string; sort: number; deleted: number }
 
@@ -9,6 +9,17 @@ export async function loadCatalog(opts: { includeDeleted?: boolean } = {}): Prom
   let { results } = await d.prepare('SELECT * FROM products ORDER BY kind, sort, id').all<Row>();
   if (results.length === 0) {
     await seed();
+    ({ results } = await d.prepare('SELECT * FROM products ORDER BY kind, sort, id').all<Row>());
+  }
+  // products added to catalog.ts after the first run: copied once (a deleted row counts as present)
+  const have = new Set(results.map((r) => `${r.kind}:${r.id}`));
+  const missing = [
+    ...laterDefaults.items.filter((id) => !have.has(`item:${id}`)).map((id) => ['item', defaultCatalog.items[id]] as const),
+    ...laterDefaults.boxes.filter((id) => !have.has(`box:${id}`)).map((id) => ['box', defaultCatalog.boxes.find((b) => b.id === id)!] as const),
+  ];
+  if (missing.length) {
+    const t = now();
+    await d.batch(missing.map(([k, p]) => d.prepare('INSERT OR IGNORE INTO products (id, kind, data, sort, deleted, updated_at) VALUES (?, ?, ?, ?, 0, ?)').bind(p.id, k, JSON.stringify(p), p.sort, t)));
     ({ results } = await d.prepare('SELECT * FROM products ORDER BY kind, sort, id').all<Row>());
   }
   const items: Record<string, Item> = {};

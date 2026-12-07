@@ -89,6 +89,18 @@ export interface Catalog {
   governorates?: Governorate[];
 }
 
+/**
+ * المنتج الرقمي: صندوق بهذا المعرّف يظهر في الطلب تحت «كتاب رقمي» بدل «كتاب مطبوع».
+ * لا شحن ولا عنوان: يصل الكتاب رابطاً على واتساب. سعره وحالته من /admin/products.
+ */
+export const DIGITAL_BOX = 'digital';
+export const digitalBook = {
+  /** رابط كتاب المثال (مجلد public/book-demo). فارغ = لا يظهر زر المثال */
+  demoUrl: '/book-demo/',
+};
+/** منتجات أُضيفت بعد أول تشغيل: تُنسخ إلى قاعدة البيانات مرة واحدة إن لم تكن موجودة (ولو محذوفة) */
+export const laterDefaults = { items: ['ibook'], boxes: [DIGITAL_BOX] };
+
 export const defaultItems: Record<ItemId, Item> = {
   story: {
     id: 'story',
@@ -167,6 +179,17 @@ export const defaultItems: Record<ItemId, Item> = {
     addonPrice: null,
     standalone: false,
   },
+  ibook: {
+    id: 'ibook',
+    cost: 0,
+    sort: 9,
+    name: { ar: 'الكتاب الرقمي التفاعلي', en: 'Interactive digital book' },
+    desc: { ar: 'قصة خاصة بطفلك عن القيمة التي تختارها، مرسوم فيها من صورته، يقلّبها على الهاتف أو الحاسوب، فيها اختيارات وأنشطة من قصته.', en: 'Your child’s own story about the value you choose, drawn from their photo, flipped on a phone or computer, with choices and activities from their story.' },
+    personalized: true,
+    status: 'available',
+    addonPrice: null,
+    standalone: false,
+  },
   newspaper: {
     id: 'newspaper',
     cost: 0, // PLACEHOLDER
@@ -211,6 +234,16 @@ export const defaultBoxes: Box[] = [
     includes: ['story', 'stickers', 'cards', 'planting', 'puzzle', 'figure3d', 'newspaper'],
     status: 'available',
     sort: 3,
+  },
+  {
+    id: DIGITAL_BOX,
+    name: { ar: 'الكتاب الرقمي التفاعلي', en: 'Interactive digital book' },
+    tagline: { ar: 'يُصنع لطفلك وحده، ويصلك رابطاً على واتساب بلا شحن', en: 'Made for your child alone, sent as a link on WhatsApp, no shipping' },
+    price: 5, // PLACEHOLDER: change it from /admin/products
+    cost: 0,
+    includes: ['ibook'],
+    status: 'available',
+    sort: 4,
   },
 ];
 

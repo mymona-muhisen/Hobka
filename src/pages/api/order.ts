@@ -5,7 +5,7 @@ import { loadCatalog } from '../../lib/catalog';
 import { findDiscount } from '../../lib/discount';
 import { db, env, now, logEvent, rateLimit } from '../../lib/db';
 import { clientKey } from '../../lib/auth';
-import { maxPhotos, photoRetentionDays } from '../../config/catalog';
+import { maxPhotos, photoRetentionDays, DIGITAL_BOX } from '../../config/catalog';
 import { getSettings, activeGovernorates, activeValues } from '../../lib/settings';
 import { sanitizeImage } from '../../lib/image';
 import { applyOccasion, occasionForOrder, type SaleBox } from '../../lib/occasion';
@@ -27,10 +27,12 @@ export const POST: APIRoute = async ({ request }) => {
   if (!parsed.success) return fail(422, 'invalid', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
   const o = parsed.data;
   const isBox = o.kind === 'box';
+  const digital = isBox && o.box === DIGITAL_BOX;
+  if (digital) { o.addons = []; o.parent.governorate = ''; o.parent.address = ''; } // nothing is shipped
   const settings = await getSettings();
   const govs = activeGovernorates(settings);
   const valueIds = new Set(activeValues(settings).map((v) => v.id));
-  if (!govs.some((g) => g.id === o.parent.governorate)) return fail(422, 'invalid', [{ path: 'parent.governorate', message: 'unknown governorate' }]);
+  if (!digital && !govs.some((g) => g.id === o.parent.governorate)) return fail(422, 'invalid', [{ path: 'parent.governorate', message: 'unknown governorate' }]);
   if (o.child && (o.child.values.length > settings.maxValues || o.child.values.some((v) => !valueIds.has(v))))
     return fail(422, 'invalid', [{ path: 'child.values', message: 'unknown value' }]);
 

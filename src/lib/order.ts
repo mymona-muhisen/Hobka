@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ages, artStyles, type Lang } from '../config/catalog';
+import { ages, artStyles, DIGITAL_BOX, type Lang } from '../config/catalog';
 
 const productId = z.string().trim().regex(/^[a-z0-9-]{1,40}$/);
 const trim = (max: number) => z.string().trim().max(max);
@@ -31,8 +31,9 @@ export const orderSchema = z
     parent: z.object({
       name: trim(60).min(2),
       phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/),
-      governorate: productId,
-      address: trim(300).min(4),
+      // a digital book needs no delivery address
+      governorate: z.union([productId, z.literal('')]),
+      address: trim(300),
       notes: trim(600).default(''),
     }),
     discountCode: trim(30).default(''),
@@ -44,6 +45,10 @@ export const orderSchema = z
     website: z.string().max(0).optional(),
   })
   .superRefine((o, ctx) => {
+    if (o.box !== DIGITAL_BOX) {
+      if (!o.parent.governorate) ctx.addIssue({ code: 'custom', path: ['parent', 'governorate'], message: 'governorate required' });
+      if (o.parent.address.length < 4) ctx.addIssue({ code: 'custom', path: ['parent', 'address'], message: 'address required' });
+    }
     if (o.kind === 'box') {
       if (!o.box) ctx.addIssue({ code: 'custom', path: ['box'], message: 'box required' });
       if (!o.child) ctx.addIssue({ code: 'custom', path: ['child'], message: 'child required' });

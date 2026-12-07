@@ -2,7 +2,7 @@
 import Icon from './Icon.astro';
 import heart from '../assets/heart.svg?raw';
 import { ui, path, fill } from '../i18n/ui';
-import { contact, photoRetentionDays, shippingOnDelivery, type Lang } from '../config/catalog';
+import { contact, photoRetentionDays, shippingOnDelivery, DIGITAL_BOX, digitalBook, type Lang } from '../config/catalog';
 import { offLabel, type SaleCatalog, type SaleBox, type SaleItem } from '../lib/occasion';
 import { siteImg } from '../lib/siteImages';
 import { money, activeBoxes, productImage } from '../lib/pricing';
@@ -11,7 +11,9 @@ import { getSettings, activeValues } from '../lib/settings';
 interface Props { lang: Lang; catalog: SaleCatalog }
 const { lang, catalog } = Astro.props;
 const items = catalog.items;
-const boxes = activeBoxes(catalog) as SaleBox[];
+const allBoxes = activeBoxes(catalog) as SaleBox[];
+const boxes = allBoxes.filter((b) => b.id !== DIGITAL_BOX);
+const digital = allBoxes.find((b) => b.id === DIGITAL_BOX);
 const t = ui[lang];
 const settings = await getSettings(Astro.locals);
 const { timing } = settings;
@@ -45,6 +47,7 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
         <a class="btn btn-secondary" href="#boxes">{t.hero.cta2}</a>
       </div>
       <p class="hero-note"><Icon name="check" />{t.hero.note}</p>
+      {digital && <a class="hero-digital" href="#digital"><span class="badge">{t.digital.badge}</span>{t.digital.heroLink}<Icon name="arrow" class="dir-arrow" /></a>}
     </div>
     <div class="hero-media">
       <div class="blob" aria-hidden="true"></div>
@@ -106,6 +109,27 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
       {shownValues.map((v) => <span class="vchip"><Icon name={v.icon} />{v.name[lang]}</span>)}
       <a href={orderHref} class="vl-more">{moreText}</a>
     </div>
+
+    {digital && (
+      <div class="digital" id="digital">
+        <div class="dg-media" aria-hidden="true">
+          <div class="dg-phone">
+            <img src={productImage('box', digital) ?? (digitalBook.demoUrl ? `${digitalBook.demoUrl}img/cover.webp` : hb.src)} alt="" loading="lazy" width="480" height="480" />
+          </div>
+        </div>
+        <div class="dg-body">
+          <span class="badge dg-badge">{t.digital.badge}</span>
+          <h3>{t.digital.title}</h3>
+          <p>{t.digital.text}</p>
+          <p class="price dg-price">{digital.was && <s class="was"><span class="sr-only">{wasLabel} </span>{money(digital.was, lang)}</s>}<span>{money(digital.price, lang)}</span><small>{t.digital.price}</small></p>
+          <div class="actions dg-actions">
+            {digitalBook.demoUrl && <a class="btn btn-primary" href={digitalBook.demoUrl} target="_blank" rel="noopener"><Icon name="book" />{t.digital.demo}</a>}
+            <a class="btn btn-secondary" href={`${orderHref}?format=digital`}>{t.digital.order}</a>
+          </div>
+          {digitalBook.demoUrl && <p class="dg-note muted">{t.digital.note}</p>}
+        </div>
+      </div>
+    )}
 
     {standalone.length > 0 && (
       <div class="standalone" id="standalone">
@@ -285,6 +309,23 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
   .vchip { display: inline-flex; align-items: center; gap: 6px; background: var(--color-white); border: 1px solid var(--color-border); border-radius: 999px; padding: 0.3rem 0.8rem; font-size: 0.95rem; }
   .vchip :global(svg) { width: 16px; height: 16px; color: var(--color-brand); }
   .vl-more { font-weight: 700; color: var(--color-brand); }
+  .hero-digital { display: inline-flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); font-weight: 700; color: var(--color-brand); text-decoration: none; }
+  .hero-digital .badge { background: var(--color-brand); color: #fff; }
+  .hero-digital :global(svg) { width: 18px; height: 18px; }
+  .hero-digital:hover { text-decoration: underline; }
+  .digital { margin-top: var(--space-12); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center;
+    background: linear-gradient(135deg, var(--color-rose-soft), var(--color-white)); border: 2px solid var(--color-brand); border-radius: var(--radius-xl); padding: clamp(1.25rem, 3vw, 2.5rem); scroll-margin-top: 90px; }
+  .dg-media { display: grid; place-items: center; }
+  .dg-phone { width: min(100%, 300px); aspect-ratio: 1; border-radius: 22px; overflow: hidden; box-shadow: var(--shadow-lift); border: 8px solid var(--color-white); transform: rotate(-3deg); }
+  .dg-phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .dg-badge { background: var(--color-brand); color: #fff; }
+  .dg-body h3 { font-family: var(--font-display); font-size: clamp(1.4rem, 2.4vw, 1.9rem); color: var(--color-brand-dark); margin: var(--space-2) 0; }
+  .dg-body > p { color: var(--color-muted); }
+  .dg-price { margin: var(--space-2) 0 0; }
+  .dg-actions { margin-top: var(--space-4); }
+  .dg-actions :global(svg) { width: 20px; height: 20px; }
+  .dg-note { font-size: 0.92rem; margin: var(--space-3) 0 0; }
+  @media (max-width: 760px) { .digital { grid-template-columns: 1fr; } .dg-phone { width: min(70%, 240px); } }
   .standalone { margin-top: var(--space-12); background: var(--color-sage); border-radius: var(--radius-xl); padding: var(--space-8); }
   .sa-head { display: flex; align-items: center; gap: var(--space-6); margin-bottom: var(--space-6); }
   .sa-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-4); }

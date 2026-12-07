@@ -2,7 +2,7 @@
 import Icon from './Icon.astro';
 import { orderUi } from '../i18n/order';
 import { fill, path } from '../i18n/ui';
-import { maxPhotos, photoRetentionDays, ages, storyLanguages, artStyles, stylesEnabled, shippingOnDelivery, type Lang } from '../config/catalog';
+import { maxPhotos, photoRetentionDays, ages, storyLanguages, artStyles, stylesEnabled, shippingOnDelivery, DIGITAL_BOX, digitalBook, type Lang } from '../config/catalog';
 import type { SaleCatalog, SaleBox, SaleItem } from '../lib/occasion';
 import { siteImg } from '../lib/siteImages';
 import { money, publicCatalog, productImage } from '../lib/pricing';
@@ -18,6 +18,8 @@ const occasion = Astro.props.catalog.occasion;
 const catalog = { ...publicCatalog({ ...Astro.props.catalog, governorates }), occasion, values: storyValues.map(({ id, name }) => ({ id, name })), maxValues };
 const items = catalog.items as Record<string, SaleItem>;
 const boxes = catalog.boxes as SaleBox[];
+const printBoxes = boxes.filter((b) => b.id !== DIGITAL_BOX);
+const digitalBox = boxes.find((b) => b.id === DIGITAL_BOX);
 const face = siteImg(settings.images, 'habbouk-face');
 const t = orderUi[lang];
 const days = photoRetentionDays;
@@ -46,8 +48,29 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
       <!-- 1. What -->
       <section class="step" data-step="kind">
         <h2>{t.kindTitle}</h2>
-        <div class="choice-grid" role="radiogroup" aria-label={t.kindTitle}>
-          {boxes.map((b) => (
+        {digitalBox && (
+          <div class="format-switch" role="radiogroup" aria-label={t.formatTitle}>
+            <label class="fmt"><input type="radio" name="format" value="print" checked /><span><strong>{t.formatPrint}</strong><small>{t.formatPrintDesc}</small></span></label>
+            <label class="fmt"><input type="radio" name="format" value="digital" /><span><strong>{t.formatDigital}</strong><small>{t.formatDigitalDesc}</small></span></label>
+          </div>
+        )}
+        {digitalBox && (
+          <div class="digital-pane" id="digital-pane" hidden>
+            <label class:list={['choice box-choice', { 'has-img': productImage('box', digitalBox) }]}>
+              <input type="radio" name="box" value={digitalBox.id} />
+              <span class="choice-body">
+                {productImage('box', digitalBox) && <img class="c-img" src={productImage('box', digitalBox)!} alt="" loading="lazy" width="400" height="300" />}
+                <span class="choice-top"><strong>{digitalBox.name[lang]}</strong><span class="choice-price">{digitalBox.was && <s class="was">{money(digitalBox.was, lang)}</s>}<span>{money(digitalBox.price, lang)}</span></span></span>
+                <span class="muted small">{digitalBox.tagline[lang]}</span>
+                <span class="muted small">{digitalBox.includes.map((id) => items[id]?.desc[lang]).filter(Boolean).join(' ')}</span>
+              </span>
+            </label>
+            {digitalBook.demoUrl && <a class="btn btn-secondary demo-link" href={digitalBook.demoUrl} target="_blank" rel="noopener"><Icon name="book" />{t.demoLink}</a>}
+            {digitalBook.demoUrl && <p class="hint demo-note">{t.demoNote}</p>}
+          </div>
+        )}
+        <div class="choice-grid" id="print-pane" role="radiogroup" aria-label={t.kindTitle}>
+          {printBoxes.map((b) => (
             <label class:list={['choice box-choice', { 'has-img': productImage('box', b) }]}>
               <input type="radio" name="box" value={b.id} />
               <span class="choice-body">
@@ -242,7 +265,7 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
             <p class="field-error" data-error="phone" hidden></p>
           </div>
         </div>
-        <div class="field">
+        <div class="field ship-only">
           <label for="d-gov">{t.governorate}</label>
           <select id="d-gov" name="governorate" required>
             <option value="">{t.choose}</option>
@@ -251,11 +274,12 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
           <p class="hint">{shippingOnDelivery ? t.shipCodNote : t.shipNote}</p>
           <p class="field-error" data-error="governorate" hidden></p>
         </div>
-        <div class="field">
+        <div class="field ship-only">
           <label for="d-addr">{t.address}</label>
           <textarea id="d-addr" name="address" rows="2" maxlength="300" autocomplete="street-address" placeholder={t.addressHint} required></textarea>
           <p class="field-error" data-error="address" hidden></p>
         </div>
+        <p class="hint digital-only" hidden>{t.digitalDelivery}</p>
         <div class="field">
           <label for="d-notes">{t.notes} <span class="muted">{t.optional}</span></label>
           <textarea id="d-notes" name="notes" rows="2" maxlength="600"></textarea>
@@ -329,7 +353,7 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
 <script type="application/json" id="order-catalog" set:html={JSON.stringify(catalog).replace(/</g, '\\u003c')} />
 
 <script>
-  import { maxPhotos, shippingOnDelivery, type ItemId, type Text } from '../config/catalog';
+  import { maxPhotos, shippingOnDelivery, DIGITAL_BOX, type ItemId, type Text } from '../config/catalog';
   import type { SaleCatalog } from '../lib/occasion';
   import { computePrice, allowedAddons, money, type Discount } from '../lib/pricing';
 
@@ -370,7 +394,22 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
   }
 
   const isOnly = () => radio('box') === 'only';
-  const flow = () => (isOnly() ? ['kind', 'addons', 'delivery', 'review'] : ['kind', 'child', 'story', 'photo', 'addons', 'delivery', 'review']);
+  const isDigital = () => radio('box') === DIGITAL_BOX;
+  const flow = () => (isOnly() ? ['kind', 'addons', 'delivery', 'review'] : isDigital() ? ['kind', 'child', 'story', 'photo', 'delivery', 'review'] : ['kind', 'child', 'story', 'photo', 'addons', 'delivery', 'review']);
+  // ───────── format: printed (boxes) or digital (interactive book)
+  function syncFormat() {
+    const digital = radio('format') === 'digital';
+    const dp = document.getElementById('digital-pane'), pp = document.getElementById('print-pane');
+    if (dp) dp.hidden = !digital;
+    if (pp) pp.hidden = digital;
+    const cur = radio('box');
+    if (digital && cur !== DIGITAL_BOX) (form.querySelector(`input[name="box"][value="${DIGITAL_BOX}"]`) as HTMLInputElement | null)?.click();
+    if (!digital && cur === DIGITAL_BOX) (form.querySelector(`input[name="box"][value="${DIGITAL_BOX}"]`) as HTMLInputElement).checked = false;
+    form.querySelectorAll<HTMLElement>('.ship-only').forEach((el) => (el.hidden = digital));
+    form.querySelectorAll<HTMLElement>('.digital-only').forEach((el) => (el.hidden = !digital));
+    updateSummary();
+  }
+  form.querySelectorAll('input[name="format"]').forEach((r) => r.addEventListener('change', () => { syncFormat(); render(); }));
 
   // ───────── errors
   function setError(key: string, msg: string | null) {
@@ -416,8 +455,8 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
     if (name === 'delivery') {
       if (val('parentName').length < 2) errs.push(['parentName', req]);
       if (!/^\+?[0-9 ()-]{7,20}$/.test(val('phone'))) errs.push(['phone', str('phoneBad')]);
-      if (!val('governorate')) errs.push(['governorate', req]);
-      if (val('address').length < 4) errs.push(['address', req]);
+      if (!isDigital() && !val('governorate')) errs.push(['governorate', req]);
+      if (!isDigital() && val('address').length < 4) errs.push(['address', req]);
     }
     if (name === 'review' && !($('#privacy') as HTMLInputElement).checked) errs.push(['privacy', str('privacyNeed')]);
     errs.forEach(([k, m]) => setError(k, m));
@@ -522,7 +561,7 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
     const title = $('#addons-title');
     title.textContent = isOnly() ? title.dataset.only! : title.dataset.box!;
   }
-  form.querySelectorAll('input[name="box"]').forEach((r) => r.addEventListener('change', () => { prepareAddons(); updateSummary(); }));
+  form.querySelectorAll('input[name="box"]').forEach((r) => r.addEventListener('change', () => { prepareAddons(); render(); }));
 
   // ───────── photos: resize in the browser before upload (smaller, strips most metadata)
   const upload = $('#upload');
@@ -600,7 +639,7 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
       return `<li><span>${lineName(l.id)}</span><span>${was ? `<s class="was"><bdi>${money(was, L)}</bdi></s> ` : ''}<bdi>${money(l.amount, L)}</bdi></span></li>`;
     }).join('');
     $('#sum-sub').textContent = money(p.subtotal, L);
-    $('#sum-ship').textContent = shippingOnDelivery ? str('shippingCod') : val('governorate') ? money(p.shipping, L) : str('shippingPick');
+    $('#sum-ship').textContent = isDigital() ? str('shippingNone') : shippingOnDelivery ? str('shippingCod') : val('governorate') ? money(p.shipping, L) : str('shippingPick');
     $('#sum-disc-row').hidden = !p.discount;
     $('#sum-disc').textContent = '−' + money(p.discount, L);
     $('#sum-total').textContent = money(p.total, L);
@@ -628,9 +667,9 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
     const adds = checked('addons').map((id) => items[id as ItemId].name[L]).join('، ');
     if (adds) rows.push([str('addonsTitle'), adds, 'addons']);
     const gov = governorates.find((g) => g.id === val('governorate'));
-    rows.push([str('delivery'), `${esc(val('parentName'))} · <span dir="ltr">${esc(val('phone'))}</span> · ${esc(gov?.name[L] ?? '')}<br>${esc(val('address'))}`, 'delivery', true]);
+    rows.push([str('delivery'), `${esc(val('parentName'))} · <span dir="ltr">${esc(val('phone'))}</span>` + (isDigital() ? `<br>${esc(str('digitalDelivery'))}` : ` · ${esc(gov?.name[L] ?? '')}<br>${esc(val('address'))}`), 'delivery', true]);
     const p = priceNow();
-    if (p) rows.push([str('total'), `<strong>${money(p.total, L)}</strong>` + (shippingOnDelivery ? ` <small>+ ${str('shipping')} ${L === 'en' ? str('shippingCod').toLowerCase() : str('shippingCod')}</small>` : ''), 'delivery', true]);
+    if (p) rows.push([str('total'), `<strong>${money(p.total, L)}</strong>` + (shippingOnDelivery && !isDigital() ? ` <small>+ ${str('shipping')} ${L === 'en' ? str('shippingCod').toLowerCase() : str('shippingCod')}</small>` : ''), 'delivery', true]);
     $('#review').innerHTML = rows
       .map(([k, v, step, html]) => `<div><dt>${esc(k)}</dt><dd>${html ? v : esc(v)}</dd><button type="button" class="edit" data-go="${step}">${str('edit')}</button></div>`)
       .join('');
@@ -651,7 +690,6 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
       siteLang: L,
       kind: b === 'only' ? 'addons' : 'box',
       box: b === 'only' ? null : b,
-      addons: checked('addons'),
       child: b === 'only' ? null : {
         name: val('childName'), gender: radio('gender'), age: Number(val('age')), storyLang: radio('storyLang') || L,
         ...(radio('storyMode') === 'ready' ? { values: checked('values'), valueNote: val('valueNote'), ownIdea: '' } : { values: [], valueNote: '', ownIdea: val('ownIdea') }),
@@ -659,7 +697,8 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
       },
       photoMode: b === 'only' ? 'none' : radio('photoMode'),
       photoConsent: ($('#p-consent') as HTMLInputElement).checked,
-      parent: { name: val('parentName'), phone: val('phone'), governorate: val('governorate'), address: val('address'), notes: val('notes') },
+      parent: { name: val('parentName'), phone: val('phone'), governorate: b === DIGITAL_BOX ? '' : val('governorate'), address: b === DIGITAL_BOX ? '' : val('address'), notes: val('notes') },
+      addons: b === DIGITAL_BOX ? [] : checked('addons'),
       discountCode: discount ? discount.code : '',
       occasion: OCC ? OCC.id : '',
       source: val('source'),
@@ -697,11 +736,23 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
     }
   });
 
+  // ?format=digital (home page button): run last, once everything above exists
+  if (q.get('format') === 'digital' || q.get('box') === DIGITAL_BOX) { const r = form.querySelector('input[name="format"][value="digital"]') as HTMLInputElement | null; if (r) { r.checked = true; syncFormat(); } }
   render();
   if (pre) updateSummary();
 </script>
 
 <style>
+  .format-switch { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-5); }
+  .fmt { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg, 14px); border: 2px solid var(--color-border, #eadfd6); cursor: pointer; background: var(--color-white); }
+  .fmt:has(input:checked) { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 15%, transparent); }
+  .fmt input { margin-top: .3em; accent-color: var(--color-brand); }
+  .fmt span { display: flex; flex-direction: column; gap: 2px; }
+  .fmt small { color: var(--color-muted); font-size: .9rem; line-height: 1.5; }
+  .digital-pane { display: grid; gap: var(--space-3); }
+  .demo-link { justify-self: start; display: inline-flex; gap: var(--space-2); align-items: center; }
+  .demo-link :global(svg) { width: 20px; height: 20px; }
+  @media (max-width: 560px) { .format-switch { grid-template-columns: 1fr; } }
   .order { padding-block: var(--space-8) var(--space-16); }
   .order-head { max-width: 720px; margin-bottom: var(--space-8); }
   .timeline { display: flex; gap: var(--space-2); align-items: center; margin: var(--space-3) 0 0; color: var(--color-brand-dark); font-weight: 500; font-size: 0.97rem; }

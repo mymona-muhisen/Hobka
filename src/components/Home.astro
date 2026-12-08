@@ -29,6 +29,7 @@ const moreText = moreValues > 0
 const vars = { draft: timing.draftDays[lang], print: timing.printDays[lang], days: photoRetentionDays };
 const orderHref = path(lang, '/order');
 const img = (id: string) => siteImg(settings.images, id);
+const dgImg = img('digital'); // admin upload (/admin/images) first, then the product photo, then the demo cover
 const hero = img('hero'), seedling = img('seedling'), surprise = img('surprise'), hb = img('habbouk');
 const gKit = img('gallery-kit'), gGirl = img('gallery-girl'), gDoctor = img('gallery-doctor'), gGift = img('gallery-gift');
 const occ = catalog.occasion;
@@ -114,7 +115,7 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
       <div class="digital" id="digital">
         <div class="dg-media" aria-hidden="true">
           <div class="dg-phone">
-            <img src={productImage('box', digital) ?? (digitalBook.demoUrl ? `${digitalBook.demoUrl}img/cover.webp` : hb.src)} alt="" loading="lazy" width="480" height="480" />
+            <img src={dgImg.custom ? dgImg.src : productImage('box', digital) ?? (digitalBook.demoUrl ? dgImg.src : hb.src)} alt="" loading="lazy" width="480" height="480" />
           </div>
         </div>
         <div class="dg-body">

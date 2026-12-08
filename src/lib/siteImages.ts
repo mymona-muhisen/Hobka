@@ -30,6 +30,7 @@ export const IMAGE_SLOTS: SlotDef[] = [
   { id: 'gallery-girl', label: 'المعرض: طفلة تقرأ', where: 'قسم «كيف يبدو صندوق حبكة؟»', shape: 'أفقية 4:3', def: { src: '/images/girl-reading.webp', w: 1000, h: 782 }, max: 1200 },
   { id: 'gallery-doctor', label: 'المعرض: القصة بيد طفل', where: 'قسم «كيف يبدو صندوق حبكة؟»', shape: 'أفقية 4:3', def: { src: '/images/book-doctor.webp', w: 1000, h: 667 }, max: 1200 },
   { id: 'gallery-gift', label: 'المعرض: الصندوق هدية', where: 'قسم «كيف يبدو صندوق حبكة؟»، الصورة العريضة في الأسفل', shape: 'أفقية عريضة جداً (21:9)', def: { src: '/images/gift.webp', w: 900, h: 900 }, max: 1400 },
+  { id: 'digital', label: 'الكتاب الرقمي', where: 'قسم «كتاب رقمي تفاعلي بطله طفلك» في الرئيسية (الصورة داخل الإطار)', shape: 'مربعة', def: { src: '/book-demo/img/cover.webp', w: 1024, h: 1024 }, max: 1000 },
   { id: 'habbouk-badge', label: 'شارة حبّوك', where: 'صفحة حبّوك، بجانب «رسالة حبّوك السرية» (تظهر فقط إن كان هذا المنتج ظاهراً)', shape: 'مربعة', def: { src: '/images/habbouk-badge.webp', w: 560, h: 560 }, max: 800, transparent: true },
 ];
 

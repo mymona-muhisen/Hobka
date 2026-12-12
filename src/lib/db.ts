@@ -102,6 +102,10 @@ const ORDER_COLUMNS: [string, string][] = [
   ['extra_cost', 'REAL NOT NULL DEFAULT 0'],
   ['source', 'TEXT'],
   ['occasion', 'TEXT'],
+  // interactive book delivered to the parents (see lib/books.ts)
+  ['book_token', 'TEXT'],
+  ['book_files', 'INTEGER NOT NULL DEFAULT 0'],
+  ['book_at', 'TEXT'],
 ];
 
 async function migrate() {
@@ -153,4 +157,6 @@ export interface OrderRow {
   lines: string | null; cost_total: number; extra_cost: number; source: string | null;
   /** occasion whose prices applied: JSON { id, name_ar, name_en, kind, value } */
   occasion: string | null;
+  /** private link token of the delivered interactive book (/s/<token>/), its file count and upload time */
+  book_token: string | null; book_files: number; book_at: string | null;
 }

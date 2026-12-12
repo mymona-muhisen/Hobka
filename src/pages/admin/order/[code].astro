@@ -3,7 +3,8 @@ import Admin from '../../../layouts/Admin.astro';
 import Icon from '../../../components/Icon.astro';
 import { db, env, now, logEvent, type OrderRow } from '../../../lib/db';
 import { sameOrigin } from '../../../lib/auth';
-import { statuses, waLink, toIntl, type Status, type ChildInput } from '../../../lib/order';
+import { statuses, waLink, toIntl, newToken, type Status, type ChildInput } from '../../../lib/order';
+import { bookKey, contentType, deleteBookFiles, SAFE_PATH, BOOK_LIMITS } from '../../../lib/books';
 import { artStyles, photoRetentionDays, shippingOnDelivery } from '../../../config/catalog';
 import { getSettings } from '../../../lib/settings';
 import { orderUi } from '../../../i18n/order';
@@ -69,6 +70,31 @@ if (Astro.request.method === 'POST') {
       await d.prepare("UPDATE orders SET draft_url = ?, draft_message = ?, draft_version = ?, status = 'draft_sent', updated_at = ? WHERE id = ?").bind(url || null, msg || null, version, t, o.id).run();
       if (files.length) await logEvent(o.id, 'admin', 'draft_images', `${version}:${files.length}`);
       await logEvent(o.id, 'admin', 'draft_sent', `نسخة ${version}`);
+    } else if (action === 'book') {
+      // the folder built by build_interactive.py: each file comes with its path inside the folder
+      const files = form.getAll('book').filter((f): f is File => typeof f === 'object' && f !== null && 'arrayBuffer' in f);
+      const paths = form.getAll('book_path').map(String);
+      if (!files.length) throw new Error('اختاري مجلد الكتاب التفاعلي.');
+      if (files.length !== paths.length) throw new Error('لم تصل أسماء الملفات كاملة. حدّثي الصفحة وأعيدي المحاولة.');
+      if (files.length > BOOK_LIMITS.files) throw new Error(`عدد الملفات أكبر من ${BOOK_LIMITS.files}.`);
+      if (!paths.includes('index.html')) throw new Error('المجلد يجب أن يحتوي index.html في أوله (مجلد الكتاب الذي بناه build_interactive.py).');
+      let total = 0;
+      for (let i = 0; i < files.length; i++) {
+        const p = paths[i];
+        if (!SAFE_PATH.test(p) || !contentType(p)) throw new Error(`ملف غير مسموح: ${p}`);
+        if (files[i].size > BOOK_LIMITS.fileBytes) throw new Error(`الملف ${p} أكبر من 10 ميغابايت.`);
+        total += files[i].size;
+      }
+      if (total > BOOK_LIMITS.totalBytes) throw new Error('حجم الكتاب أكبر من 60 ميغابايت.');
+      await deleteBookFiles(o.code);
+      for (let i = 0; i < files.length; i++) await env.PHOTOS.put(bookKey(o.code, paths[i]), await files[i].arrayBuffer());
+      const token = o.book_token ?? newToken();
+      await d.prepare('UPDATE orders SET book_token = ?, book_files = ?, book_at = ?, updated_at = ? WHERE id = ?').bind(token, files.length, t, t, o.id).run();
+      await logEvent(o.id, 'admin', 'book_uploaded', `${files.length} ملف، ${(total / 1048576).toFixed(1)} ميغابايت`);
+    } else if (action === 'delete_book') {
+      await deleteBookFiles(o.code);
+      await d.prepare('UPDATE orders SET book_files = 0, book_at = NULL, updated_at = ? WHERE id = ?').bind(t, o.id).run();
+      await logEvent(o.id, 'admin', 'book_deleted', null);
     } else if (action === 'delivery') {
       const g = (k: string, max: number) => String(form.get(k) ?? '').trim().slice(0, max);
       const gid = g('governorate', 40);
@@ -88,6 +114,7 @@ if (Astro.request.method === 'POST') {
         await Promise.all(page.keys.map((k) => env.PHOTOS.delete(k.name)));
         cursor = page.list_complete ? undefined : page.cursor;
       } while (cursor);
+      await deleteBookFiles(o.code);
       await d.batch([d.prepare('DELETE FROM order_events WHERE order_id = ?').bind(o.id), d.prepare('DELETE FROM orders WHERE id = ?').bind(o.id)]);
       return Astro.redirect(`/admin?ok=${encodeURIComponent(`حُذف الطلب ${o.code} وكل صوره ✓`)}`, 303);
     } else if (action === 'delete_photos') {
@@ -113,6 +140,7 @@ const occ = (() => { try { return o.occasion ? (JSON.parse(o.occasion) as { name
 const gov = governorates.find((g) => g.id === o.governorate);
 const { results: events } = await d.prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC LIMIT 50').bind(o.id).all<{ at: string; actor: string; type: string; note: string | null }>();
 const draftLink = `${Astro.url.origin}/d/${o.token}`;
+const bookLink = o.book_token && o.book_files > 0 ? `${Astro.url.origin}/s/${o.book_token}/` : '';
 const phoneIntl = toIntl(o.phone);
 const fmt = (iso: string) => new Date(iso).toLocaleString('ar-SY', { timeZone: 'Asia/Damascus', dateStyle: 'medium', timeStyle: 'short' });
 const created = Date.parse(o.created_at);
@@ -124,14 +152,16 @@ const msgs = lang === 'en'
       draft: `Hello ${o.parent_name} 🌸\n${child ? `This is how ${child.name} will look in their story!` : 'Your child’s drawing is ready!'}\nHave a look and approve the likeness, or write your notes (the story stays a surprise 🎁):\n${draftLink}`,
       pay: `Thank you for approving the look 💛\nOrder ${o.code}\nTotal: ${money(o.total, 'en')}${shippingOnDelivery && !o.shipping ? ' (shipping is paid to the courier on delivery)' : ''}\n${payment.instructions.en}\nWe start printing as soon as payment arrives.`,
       shipped: `Good news! Order ${o.code} is on its way to you 📦`,
+      book: `Hello ${o.parent_name} 🌸\n${child ? `${child.name}'s interactive book is ready 📖` : 'Your interactive book is ready 📖'}\nOpen it here:\n${bookLink}\nIt works on a phone, and it's even nicer on a big screen.`,
     }
   : {
       confirm: `مرحباً ${o.parent_name} 🌸\nوصلنا طلبك ${o.code} ✅\nنرسم شخصية طفلك وسنرسل لك شكله خلال ${timing.draftDays.ar} لتوافق عليه.`,
       draft: `مرحباً ${o.parent_name} 🌸\n${child ? `هكذا سيظهر ${child.name} في حكايته!` : 'رسمة طفلك جاهزة!'}\nشاهدها من هنا ووافق على الشبه، أو اكتب ملاحظاتك (الحكاية نفسها تبقى مفاجأة 🎁):\n${draftLink}`,
       pay: `شكراً لموافقتك على شكل طفلك 💛\nالطلب ${o.code}\nالمبلغ: ${money(o.total, 'ar')}${shippingOnDelivery && !o.shipping ? ' (الشحن يُدفع لشركة التوصيل عند الاستلام)' : ''}\n${payment.instructions.ar}\nنبدأ الطباعة فور وصول الدفعة.`,
       shipped: `خبر جميل! طلبك ${o.code} في الطريق إليك 📦`,
+      book: `مرحباً ${o.parent_name} 🌸\n${child ? `كتاب ${child.name} التفاعلي جاهز 📖` : 'الكتاب التفاعلي جاهز 📖'}\nافتحه من هنا:\n${bookLink}\nيعمل على الهاتف، والتجربة أجمل على شاشة كبيرة.`,
     };
-const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', status: 'تغيير الحالة', draft_sent: 'أُرسل شكل الطفل', draft_images: 'رسومات الشخصية', approved: 'وافق الأهل على الشكل', changes_requested: 'طلب الأهل تعديلاً', photos_deleted: 'حُذفت الصور', shipping: 'تعديل كلفة الشحن', delivery_edit: 'تعديل بيانات التوصيل' };
+const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', status: 'تغيير الحالة', draft_sent: 'أُرسل شكل الطفل', draft_images: 'رسومات الشخصية', approved: 'وافق الأهل على الشكل', changes_requested: 'طلب الأهل تعديلاً', photos_deleted: 'حُذفت الصور', shipping: 'تعديل كلفة الشحن', delivery_edit: 'تعديل بيانات التوصيل', book_uploaded: 'رُفع الكتاب التفاعلي', book_deleted: 'حُذف الكتاب التفاعلي' };
 ---
 <Admin title={o.code}>
   <p><a href="/admin">→ كل الطلبات</a></p>
@@ -212,6 +242,36 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
           <p class="muted" id="draft-progress" aria-live="polite"></p>
         </form>
         <p class="link">رابط صفحة الموافقة الخاص: <a href={draftLink} target="_blank" class="ltr">/d/{o.token.slice(0, 8)}…</a></p>
+      </section>
+
+      <section class="apanel" id="book">
+        <h2>الكتاب التفاعلي (رابط خاص للأهل)</h2>
+        {bookLink ? (
+          <>
+            <p>الكتاب مرفوع: {o.book_files} ملف · {fmt(o.book_at!)}</p>
+            <p class="link">الرابط الخاص: <a href={bookLink} target="_blank" class="ltr">/s/{o.book_token!.slice(0, 8)}…/</a></p>
+            <div class="row wrap">
+              <button class="abtn" type="button" data-copy={bookLink}>انسخي الرابط</button>
+              <a class="abtn wa" target="_blank" rel="noopener" href={waLink(phoneIntl, msgs.book)}><Icon name="chat" />إرسال الرابط على واتساب</a>
+            </div>
+          </>
+        ) : <p class="muted">لم يُرفع كتاب بعد.</p>}
+        <form method="post" enctype="multipart/form-data" id="book-form">
+          <input type="hidden" name="action" value="book" />
+          <div class="afield">
+            <label for="bk">{bookLink ? 'استبدال الكتاب: ' : ''}اختاري مجلد الكتاب الذي بناه build_interactive.py (فيه index.html ومجلد img)</label>
+            <input id="bk" type="file" webkitdirectory multiple />
+          </div>
+          <button class="abtn primary" type="submit">{bookLink ? 'استبدل الكتاب (الرابط نفسه يبقى)' : 'ارفعي الكتاب وأنشئي الرابط'}</button>
+          <p class="muted" id="book-progress" aria-live="polite"></p>
+        </form>
+        <p class="muted small">الرابط سري ولا يظهر في محركات البحث، ويبقى حتى تحذفي الكتاب أو الطلب. كل ملف يُحسب عملية كتابة من حد Cloudflare المجاني (1000 يومياً)، والكتاب عادة 40 ملفاً تقريباً.</p>
+        {bookLink && (
+          <form method="post" onsubmit="return confirm('حذف الكتاب التفاعلي؟ سيتوقف الرابط عن العمل.')">
+            <input type="hidden" name="action" value="delete_book" />
+            <button class="abtn danger" type="submit">احذفي الكتاب</button>
+          </form>
+        )}
       </section>
     </div>
 
@@ -359,6 +419,34 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
     const r = await fetch(location.pathname, { method: 'POST', body: fd });
     location.href = r.url || location.pathname;
   });
+
+  // Interactive book: send every file of the chosen folder with its path inside the folder (the folder name itself is dropped).
+  const bookForm = document.getElementById('book-form') as HTMLFormElement | null;
+  bookForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('bk') as HTMLInputElement;
+    const prog = document.getElementById('book-progress')!;
+    if (!input.files?.length) { prog.textContent = 'اختاري مجلد الكتاب أولاً.'; return; }
+    const btn = bookForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    btn.disabled = true;
+    const fd = new FormData();
+    fd.append('action', 'book');
+    let n = 0;
+    for (const f of Array.from(input.files)) {
+      const rel = (f.webkitRelativePath || f.name).split('/').slice(1).join('/');
+      if (!rel || rel.split('/').some((p) => p.startsWith('.'))) continue; // skip hidden files such as .DS_Store
+      fd.append('book', f, f.name);
+      fd.append('book_path', rel);
+      n++;
+    }
+    prog.textContent = `نرفع ${n} ملف…`;
+    const r = await fetch(location.pathname, { method: 'POST', body: fd });
+    location.href = (r.url || location.pathname) + '#book';
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'نُسخ الرابط ✓'; } catch { prompt('انسخي الرابط:', b.dataset.copy!); }
+  }));
 </script>
 
 <style>
@@ -374,6 +462,7 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
   .photos img { width: 120px; height: 120px; object-fit: cover; border-radius: 12px; }
   .wa-list { display: grid; gap: 0.5rem; }
   .row { display: flex; gap: 0.5rem; }
+  .row.wrap { flex-wrap: wrap; margin-bottom: 0.75rem; }
   .row select { flex: 1; font: inherit; padding: 0.5rem; border-radius: 12px; border: 1.5px solid var(--color-border); }
   .costs { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; align-items: end; margin-top: 0.5rem; }
   .costs label { display: grid; gap: 0.2rem; font-size: 0.85rem; font-weight: 600; }

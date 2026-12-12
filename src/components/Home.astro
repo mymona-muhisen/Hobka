@@ -45,10 +45,12 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
       <p class="lead">{t.hero.text}</p>
       <div class="actions">
         <a class="btn btn-primary" href={orderHref}>{t.hero.cta}<Icon name="arrow" class="dir-arrow" /></a>
-        <a class="btn btn-secondary" href="#boxes">{t.hero.cta2}</a>
+      </div>
+      <div class="actions hero-kinds">
+        <a class="btn btn-secondary" href="#boxes"><Icon name="gift" />{t.hero.physical}</a>
+        {digital && <a class="btn btn-secondary" href="#digital"><Icon name="phone" />{t.hero.digitalBtn}<span class="badge">{t.digital.badge}</span></a>}
       </div>
       <p class="hero-note"><Icon name="check" />{t.hero.note}</p>
-      {digital && <a class="hero-digital" href="#digital"><span class="badge">{t.digital.badge}</span>{t.digital.heroLink}<Icon name="arrow" class="dir-arrow" /></a>}
     </div>
     <div class="hero-media">
       <div class="blob" aria-hidden="true"></div>
@@ -310,6 +312,9 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
   .vchip { display: inline-flex; align-items: center; gap: 6px; background: var(--color-white); border: 1px solid var(--color-border); border-radius: 999px; padding: 0.3rem 0.8rem; font-size: 0.95rem; }
   .vchip :global(svg) { width: 16px; height: 16px; color: var(--color-brand); }
   .vl-more { font-weight: 700; color: var(--color-brand); }
+  .hero-kinds { margin-top: var(--space-3); }
+  .hero-kinds .btn :global(svg) { width: 20px; height: 20px; }
+  .hero-kinds .badge { background: var(--color-brand); color: #fff; font-size: .75em; }
   .hero-digital { display: inline-flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); font-weight: 700; color: var(--color-brand); text-decoration: none; }
   .hero-digital .badge { background: var(--color-brand); color: #fff; }
   .hero-digital :global(svg) { width: 18px; height: 18px; }

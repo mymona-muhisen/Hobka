@@ -5,7 +5,9 @@ import { loadCatalog, saveProduct, deleteProduct } from '../../lib/catalog';
 import { money, productImage } from '../../lib/pricing';
 import { env } from '../../lib/db';
 import { sanitizeImage } from '../../lib/image';
-import type { Box, Item } from '../../config/catalog';
+import { DIGITAL_BOX, type Box, type Item } from '../../config/catalog';
+
+const DIGITAL_ITEM = 'ibook';
 
 export const prerender = false;
 
@@ -72,6 +74,9 @@ if (Astro.request.method === 'POST') {
       };
       item.image = await handleImage('item', id, cat.items[id]?.image);
       await saveProduct('item', item);
+      // The interactive book is both a product (add-on / sold alone) and the digital box: one price for both.
+      const dbox = cat.boxes.find((b) => b.id === DIGITAL_BOX);
+      if (id === DIGITAL_ITEM && dbox && item.addonPrice !== null && item.addonPrice !== dbox.price) await saveProduct('box', { ...dbox, price: item.addonPrice });
     } else if (action === 'save_box' || action === 'new_box') {
       if (!g('name_ar')) throw new Error('اسم الصندوق بالعربية مطلوب.');
       let id = g('id');
@@ -80,7 +85,9 @@ if (Astro.request.method === 'POST') {
         if (cat.boxes.some((b) => b.id === id) || cat.deleted.has(`box:${id}`)) id = `${id.slice(0, 22)}-${randId().slice(2)}`;
       } else if (!cat.boxes.some((b) => b.id === id)) throw new Error('الصندوق غير موجود.');
       const includes = f.getAll('includes').map(String).filter((x) => cat.items[x]);
-      if (!includes.includes('story')) includes.unshift('story');
+      // every printed box contains the story; the digital box holds only the interactive book
+      if (id === DIGITAL_BOX) { if (!includes.includes(DIGITAL_ITEM) && cat.items[DIGITAL_ITEM]) includes.unshift(DIGITAL_ITEM); }
+      else if (!includes.includes('story')) includes.unshift('story');
       const box: Box = {
         id,
         name: { ar: g('name_ar'), en: g('name_en') || g('name_ar') },
@@ -94,6 +101,8 @@ if (Astro.request.method === 'POST') {
       };
       box.image = await handleImage('box', id, cat.boxes.find((b) => b.id === id)?.image);
       await saveProduct('box', box);
+      const ditem = cat.items[DIGITAL_ITEM];
+      if (id === DIGITAL_BOX && ditem && ditem.addonPrice !== box.price) await saveProduct('item', { ...ditem, addonPrice: box.price });
     } else if (action === 'delete_item' || action === 'delete_box') {
       const id = g('id');
       if (action === 'delete_item' && PROTECTED.has(id)) throw new Error('لا يمكن حذف القصة لأنها أساس كل صندوق.');
@@ -135,7 +144,7 @@ const statusLabel = { available: 'متاح', soon: 'قريباً', hidden: 'مخ
         <label>الاسم (إنجليزي)<input name="name_en" value={b.name.en} dir="ltr" /></label>
         <label class="wide">الوصف القصير (عربي)<input name="tagline_ar" value={b.tagline.ar} /></label>
         <label class="wide">الوصف القصير (إنجليزي)<input name="tagline_en" value={b.tagline.en} dir="ltr" /></label>
-        <label>السعر $<input name="price" type="number" step="0.5" min="0" value={b.price} required /></label>
+        <label>السعر ${b.id === DIGITAL_BOX && <span class="muted"> (نفس سعر منتج «الكتاب الرقمي التفاعلي»، يتغيّران معاً)</span>}<input name="price" type="number" step="0.5" min="0" value={b.price} required /></label>
         <label>التكلفة $<input name="cost" type="number" step="0.01" min="0" value={b.cost ?? 0} /></label>
         <label>الترتيب<input name="sort" type="number" step="1" min="0" value={b.sort} /></label>
         <label>الحالة<select name="status"><option value="available" selected={b.status !== 'hidden'}>ظاهر</option><option value="hidden" selected={b.status === 'hidden'}>مخفي</option></select></label>
@@ -193,7 +202,7 @@ const statusLabel = { available: 'متاح', soon: 'قريباً', hidden: 'مخ
         <label>الاسم (إنجليزي)<input name="name_en" value={it.name.en} dir="ltr" /></label>
         <label class="wide">الوصف (عربي)<textarea name="desc_ar" rows="2">{it.desc.ar}</textarea></label>
         <label class="wide">الوصف (إنجليزي)<textarea name="desc_en" rows="2" dir="ltr">{it.desc.en}</textarea></label>
-        <label>سعر الإضافة $ <span class="muted">(فارغ = داخل الصناديق فقط)</span><input name="addonPrice" type="number" step="0.5" min="0" value={it.addonPrice ?? ''} /></label>
+        <label>سعر الإضافة $ <span class="muted">{it.id === DIGITAL_ITEM ? '(نفس سعر صندوق الكتاب الرقمي، يتغيّران معاً)' : '(فارغ = داخل الصناديق فقط)'}</span><input name="addonPrice" type="number" step="0.5" min="0" value={it.addonPrice ?? ''} /></label>
         <label>التكلفة $<input name="cost" type="number" step="0.01" min="0" value={it.cost ?? 0} /></label>
         <label>الترتيب<input name="sort" type="number" step="1" min="0" value={it.sort} /></label>
         <label>الحالة<select name="status">{(['available', 'soon', 'hidden'] as const).map((s) => <option value={s} selected={it.status === s}>{statusLabel[s]}</option>)}</select></label>

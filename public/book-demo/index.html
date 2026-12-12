@@ -90,6 +90,8 @@ img { -webkit-user-drag: none; user-select: none; }
   padding: 0 22px; font-size: 1.2rem; font-weight: 700; color: var(--brand-dark); }
 .name-row input::placeholder { color: #B8A5AA; font-weight: 500; }
 .name-row input:focus { outline: none; border-color: var(--brand); background: var(--white); }
+.bigtip { margin: 12px 0 0; font-size: .85em; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+@media (min-width: 900px) and (min-height: 560px) { .bigtip { display: none; } }
 .resume { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
 .who { display: flex; gap: 8px; margin: 0 0 12px; }
 .who button { flex: 1; height: 46px; border-radius: 999px; border: 2px solid var(--border); background: var(--paper); font: inherit; font-weight: 700; font-size: 1.05rem; color: var(--brand-dark); cursor: pointer; }
@@ -282,7 +284,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .tracker { border-collapse: separate; border-spacing: .22em; margin-inline: auto; }
 .tracker th { font-size: .7em; color: var(--muted); font-weight: 700; padding: 0 2px; }
 .tracker th.habit { text-align: start; white-space: nowrap; color: var(--brand-dark); font-size: .78em; padding-inline-end: 4px; }
-.heart { width: max(1.85em, min(2.5em, 9.5cqw)); aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--border); background: #fff; display: grid; place-items: center; padding: 0; }
+.heart { width: clamp(1.4em, calc((100cqw - 3.4rem - 7.5em) / 7.4), 2.5em); /* 7 days + the habit name fit the page, even on a phone */ aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--border); background: #fff; display: grid; place-items: center; padding: 0; }
 .heart svg { width: 62%; height: 62%; fill: #E7D9D7; transition: fill .2s, transform .2s; }
 .heart.on { border-color: var(--pink); background: var(--rose-soft); }
 .heart.on svg { fill: #D8456B; transform: scale(1.1); }
@@ -990,6 +992,7 @@ function renderWelcome() {
         <input id="childName" maxlength="18" autocomplete="off" enterkeyhint="go" placeholder="${gx("اسم البطل", "اسم البطلة")}" value="${esc(S.name)}">
         <button class="btn btn-primary" type="submit">${resume ? gx("أكمل حكايتي", "أكملي حكايتي") : gx("افتح الكتاب", "افتحي الكتاب")}${ICON.fwd}</button>
       </form>
+      <p class="bigtip">💡 التجربة أجمل على شاشة كبيرة، كالحاسوب أو الجهاز اللوحي.</p>
       ${saved ? `<div class="resume">${resume ? `<button class="btn btn-secondary small" type="button" id="restart">${gx("ابدأ من الغلاف", "ابدئي من الغلاف")}</button>` : ""}
         <button class="btn btn-secondary small" type="button" id="fresh">${gx("ابدأ حكاية جديدة", "ابدئي حكاية جديدة")}</button></div>` : ""}
     </div></div>`;
@@ -1056,7 +1059,14 @@ paintSound();
 
 let rT = 0;
 const relayout = () => {
-  if (!app.classList.contains("reading")) { renderWelcome(); return; }
+  if (!app.classList.contains("reading")) {
+    // on a phone the keyboard resizes the screen: rebuilding now would drop the name box and close the keyboard
+    const nameBox = $("#childName", welcomeEl);
+    if (nameBox && document.activeElement === nameBox) return;
+    const land = stage.clientWidth / stage.clientHeight > 1.12;
+    if (!welcomeEl.classList.contains(land ? "land" : "port")) renderWelcome();
+    return;
+  }
   if (F || G) { rT = setTimeout(relayout, 200); return; }
   const at = posKey(); measure(); buildViews(); idx = findPos(at); show();
 };

@@ -358,7 +358,12 @@ const UI = STORY.ui || {};
 /* the boy's words and pictures as built; a girl reader gets STORY.girl merged over them (applyHero) */
 const clone = o => JSON.parse(JSON.stringify(o));
 const BOY = { title: STORY.title, default_name: STORY.default_name, back_cover: STORY.back_cover, pages: clone(STORY.pages), ui: clone(UI) };
-const KEY = "hobka-book:" + STORY.id;
+// every book saves its own name and progress: many books share one site address, some of them the same story
+const KEY = "hobka-book:" + STORY.id + ":" + location.pathname.replace(/index\.html$/, "");
+try { // the demo used to save under the story id alone: keep its readers' progress
+  const old = "hobka-book:" + STORY.id;
+  if (/^\/book-demo\//.test(location.pathname) && !localStorage.getItem(KEY) && localStorage.getItem(old)) { localStorage.setItem(KEY, localStorage.getItem(old)); localStorage.removeItem(old); }
+} catch {}
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

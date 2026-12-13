@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { createMouth, mouthTrack } from './mouth.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('cam');
@@ -26,6 +27,8 @@ anchor.add(turn);
 scene.add(anchor);
 
 let model, mixer, rootBone, morphMeshes = [];
+let mouth = null, mouthAt = null;   // talking mouth (mouth.js) and its opening per moment of the voice
+fetch('assets/welcome.mouth.json').then((r) => (r.ok ? r.json() : null)).then((d) => { mouthAt = mouthTrack(d); }).catch(() => {});
 let actA, actB, clipDur = 18.33;
 
 // pose loops (seconds in the clip)
@@ -159,6 +162,7 @@ loader.load('assets/habbouk.glb', (gltf) => {
       if (o.morphTargetInfluences) morphMeshes.push(o);
     }
   });
+  mouth = createMouth(THREE, model);
   mixer = new THREE.AnimationMixer(model);
   const clip = gltf.animations[0];
   clipDur = clip.duration;
@@ -241,6 +245,12 @@ function tick(now) {
     if (mode === 'welcome') {
       const t = voiceTime(now);
       setTime(actA, t);
+      if (mouth) {
+        // the sound reaches the speaker a little after the audio clock: let the mouth wait for it
+        const lag = voice.mode === 'ctx' ? Math.min(0.3, voice.ctx.outputLatency || voice.ctx.baseLatency || 0) : 0;
+        const [o, w] = mouthAt ? mouthAt(t - lag) : [0, 0.5];
+        mouth.set(o, w);
+      }
       if (t >= clipDur - 0.05) startPoses('wave');
     } else if (mode === 'pose') {
       phase += dt * (Math.PI * 2 / 2.6);
@@ -250,8 +260,10 @@ function tick(now) {
       actA.setEffectiveWeight(fade);
       actB.setEffectiveWeight(prevPose ? 1 - fade : 0);
     }
+    if (mode !== 'welcome' && mouth) mouth.close();
     mixer.update(0);
-    if (mode !== 'welcome') morphMeshes.forEach((m) => m.morphTargetInfluences.fill(0));
+    // the model's own mouth shapes are never used (one is a dark blob, one bends the face): his smile stays closed
+    morphMeshes.forEach((m) => m.morphTargetInfluences.fill(0));
     pinRoot();
   }
   renderer.render(scene, camera);

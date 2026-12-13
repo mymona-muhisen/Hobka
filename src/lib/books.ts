@@ -26,6 +26,7 @@ const TYPES: Record<string, string> = {
   woff: 'font/woff',
   ttf: 'font/ttf',
   mp3: 'audio/mpeg',
+  m4a: 'audio/mp4', // voice notes (e.g. a roar recorded on WhatsApp) are AAC in an .m4a box
 };
 
 export const contentType = (path: string) => TYPES[path.split('.').pop()?.toLowerCase() ?? ''] ?? null;

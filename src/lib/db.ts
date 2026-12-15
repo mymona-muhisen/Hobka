@@ -111,6 +111,10 @@ const ORDER_COLUMNS: [string, string][] = [
   ['color_files', 'INTEGER NOT NULL DEFAULT 0'],
   ['color_at', 'TEXT'],
   ['color_meta', 'TEXT'],
+  // the child's own activity newspaper (see lib/newspaper.ts): link token, time it was made, JSON story settings
+  ['news_token', 'TEXT'],
+  ['news_at', 'TEXT'],
+  ['news_meta', 'TEXT'],
 ];
 
 async function migrate() {
@@ -166,4 +170,6 @@ export interface OrderRow {
   book_token: string | null; book_files: number; book_at: string | null;
   /** private coloring book (/c/<token>/): token, uploaded page count, time (NULL when there is none), JSON { names, hobka, v } */
   color_token: string | null; color_files: number; color_at: string | null; color_meta: string | null;
+  /** the child's own newspaper (/n/<token>/): token, time (NULL when there is none), JSON story settings */
+  news_token: string | null; news_at: string | null; news_meta: string | null;
 }

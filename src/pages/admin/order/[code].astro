@@ -13,6 +13,8 @@ import { orderLines, revenue, profit } from '../../../lib/orderLines';
 import { money } from '../../../lib/pricing';
 import { sanitizeImage } from '../../../lib/image';
 import { colorKey, COLOR_LIMITS, deleteColorFiles, parseColorMeta } from '../../../lib/coloring';
+import { loadNewsDefaults, newsStoryFromForm, parseNewsMeta } from '../../../lib/newspaper';
+import NewsFields from '../../../components/NewsFields.astro';
 
 export const prerender = false;
 
@@ -126,6 +128,15 @@ if (Astro.request.method === 'POST') {
       await deleteColorFiles(o.code);
       await d.prepare('UPDATE orders SET color_files = 0, color_at = NULL, color_meta = NULL, updated_at = ? WHERE id = ?').bind(t, o.id).run();
       await logEvent(o.id, 'admin', 'color_deleted', null);
+    } else if (action === 'newspaper') {
+      // Habbouk's newspaper: the story texts for this child; saving again keeps the same link
+      const story = newsStoryFromForm(form, parseNewsMeta(o.news_meta) ?? (await loadNewsDefaults()));
+      const token = o.news_token ?? newToken();
+      await d.prepare('UPDATE orders SET news_token = ?, news_at = ?, news_meta = ?, updated_at = ? WHERE id = ?').bind(token, t, JSON.stringify(story), t, o.id).run();
+      await logEvent(o.id, 'admin', 'news_ready', story.name);
+    } else if (action === 'delete_newspaper') {
+      await d.prepare('UPDATE orders SET news_at = NULL, updated_at = ? WHERE id = ?').bind(t, o.id).run();
+      await logEvent(o.id, 'admin', 'news_deleted', null);
     } else if (action === 'delivery') {
       const g = (k: string, max: number) => String(form.get(k) ?? '').trim().slice(0, max);
       const gid = g('governorate', 40);
@@ -175,6 +186,15 @@ const draftLink = `${Astro.url.origin}/d/${o.token}`;
 const bookLink = o.book_token && o.book_files > 0 ? `${Astro.url.origin}/s/${o.book_token}/` : '';
 const colorMeta = o.color_at ? parseColorMeta(o.color_meta) : null;
 const colorLink = colorMeta && o.color_token ? `${Astro.url.origin}/c/${o.color_token}/` : '';
+const newsSaved = o.news_at ? parseNewsMeta(o.news_meta) : null;
+const newsLink = newsSaved && o.news_token ? `${Astro.url.origin}/n/${o.news_token}/` : '';
+// the form starts from this child's newspaper, else from the stories in /admin/newspaper with the child's name
+const newsStory = newsSaved ?? parseNewsMeta(o.news_meta) ?? await (async () => {
+  const s = await loadNewsDefaults();
+  if (child?.name) s.name = String(child.name).trim().slice(0, 20);
+  if (child?.gender === 'girl' || child?.gender === 'boy') s.gender = child.gender;
+  return s;
+})();
 const phoneIntl = toIntl(o.phone);
 const fmt = (iso: string) => new Date(iso).toLocaleString('ar-SY', { timeZone: 'Asia/Damascus', dateStyle: 'medium', timeStyle: 'short' });
 const created = Date.parse(o.created_at);
@@ -188,6 +208,7 @@ const msgs = lang === 'en'
       shipped: `Good news! Order ${o.code} is on its way to you 📦`,
       book: `Hello ${o.parent_name} 🌸\n${child ? `${child.name}'s interactive book is ready 📖` : 'Your interactive book is ready 📖'}\nOpen it here:\n${bookLink}\nIt works on a phone, and it's even nicer on a big screen.`,
       color: `Hello ${o.parent_name} 🌸\n${child ? `${child.name}'s coloring book is ready 🎨` : 'Your coloring book is ready 🎨'}\nPick a colour and tap any part of the drawing to fill it:\n${colorLink}\nIt works on a phone or tablet, and the coloring is saved on the same device.`,
+      news: `Hello ${o.parent_name} 🌸\n${child ? `${child.name}'s newspaper from Habbouk is ready 📰` : 'Habbouk’s newspaper is ready 📰'}\nFlip its pages and play its activities:\n${newsLink}\nIt works on a phone or tablet, and the work is saved on the same device.`,
     }
   : {
       confirm: `مرحباً ${o.parent_name} 🌸\nوصلنا طلبك ${o.code} ✅\nنرسم شخصية طفلك وسنرسل لك شكله خلال ${timing.draftDays.ar} لتوافق عليه.`,
@@ -196,8 +217,9 @@ const msgs = lang === 'en'
       shipped: `خبر جميل! طلبك ${o.code} في الطريق إليك 📦`,
       book: `مرحباً ${o.parent_name} 🌸\n${child ? `كتاب ${child.name} التفاعلي جاهز 📖` : 'الكتاب التفاعلي جاهز 📖'}\nافتحه من هنا:\n${bookLink}\nيعمل على الهاتف، والتجربة أجمل على شاشة كبيرة.`,
       color: `مرحباً ${o.parent_name} 🌸\n${child ? `دفتر تلوين ${child.name} جاهز 🎨` : 'دفتر التلوين جاهز 🎨'}\nيختار طفلك لوناً ويضغط على أي جزء من الرسمة فيتلوّن:\n${colorLink}\nيعمل على الهاتف والتابلت، ويُحفظ التلوين على نفس الجهاز.`,
+      news: `مرحباً ${o.parent_name} 🌸\n${child ? `جريدة حبّوك الخاصة بـ${child.name} جاهزة 📰` : 'جريدة حبّوك جاهزة 📰'}\nيقلّب صفحاتها ويلعب نشاطاتها من هنا:\n${newsLink}\nتعمل على الهاتف والتابلت، ويُحفظ شغله على نفس الجهاز.`,
     };
-const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', status: 'تغيير الحالة', draft_sent: 'أُرسل شكل الطفل', draft_images: 'رسومات الشخصية', approved: 'وافق الأهل على الشكل', changes_requested: 'طلب الأهل تعديلاً', photos_deleted: 'حُذفت الصور', shipping: 'تعديل كلفة الشحن', delivery_edit: 'تعديل بيانات التوصيل', book_uploaded: 'رُفع الكتاب التفاعلي', book_deleted: 'حُذف الكتاب التفاعلي', color_uploaded: 'جُهّز دفتر التلوين', color_deleted: 'حُذف دفتر التلوين' };
+const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', status: 'تغيير الحالة', draft_sent: 'أُرسل شكل الطفل', draft_images: 'رسومات الشخصية', approved: 'وافق الأهل على الشكل', changes_requested: 'طلب الأهل تعديلاً', photos_deleted: 'حُذفت الصور', shipping: 'تعديل كلفة الشحن', delivery_edit: 'تعديل بيانات التوصيل', book_uploaded: 'رُفع الكتاب التفاعلي', book_deleted: 'حُذف الكتاب التفاعلي', color_uploaded: 'جُهّز دفتر التلوين', color_deleted: 'حُذف دفتر التلوين', news_ready: 'جُهّزت جريدة حبّوك', news_deleted: 'أُوقفت جريدة حبّوك' };
 ---
 <Admin title={o.code}>
   <p><a href="/admin">→ كل الطلبات</a></p>
@@ -341,6 +363,35 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
           <form method="post" onsubmit="return confirm('حذف دفتر التلوين؟ سيتوقف الرابط عن العمل.')">
             <input type="hidden" name="action" value="delete_coloring" />
             <button class="abtn danger" type="submit">احذفي دفتر التلوين</button>
+          </form>
+        )}
+      </section>
+
+      <section class="apanel" id="newspaper">
+        <h2>جريدة حبّوك (رابط خاص للطفل)</h2>
+        {newsLink ? (
+          <>
+            <p>الجريدة جاهزة باسم {newsSaved!.name} · {fmt(o.news_at!)}</p>
+            <p class="link">الرابط الخاص: <a href={newsLink} target="_blank" class="ltr">/n/{o.news_token!.slice(0, 8)}…/</a></p>
+            <div class="row wrap">
+              <button class="abtn" type="button" data-copy={newsLink}>انسخي الرابط</button>
+              <a class="abtn wa" target="_blank" rel="noopener" href={waLink(phoneIntl, msgs.news)}><Icon name="chat" />إرسال الرابط على واتساب</a>
+            </div>
+          </>
+        ) : <p class="muted">لا توجد جريدة لهذا الطلب بعد. النصوص تحت تبدأ من <a href="/admin/newspaper">إعدادات الجريدة</a> باسم الطفل؛ عدّليها لقصته ثم جهّزيها. المثال العام: <a href="/newspaper/" target="_blank" class="ltr">/newspaper/</a></p>}
+        <details class="news-edit" open={!newsLink}>
+          <summary>{newsLink ? 'عدّلي نصوص جريدته' : 'نصوص جريدته'}</summary>
+          <form method="post">
+            <input type="hidden" name="action" value="newspaper" />
+            <NewsFields story={newsStory} prefix={`no-${o.code}`} />
+            <button class="abtn primary" type="submit">{newsLink ? 'احفظي الجريدة (الرابط نفسه يبقى)' : 'جهّزي الجريدة وأنشئي الرابط'}</button>
+          </form>
+        </details>
+        <p class="muted small">الرابط سري ولا يظهر في محركات البحث. شغل الطفل وصوره تُحفظ على جهازه فقط، ولا تصل إلى الموقع. تغيير «عنوان القصة» يبدأ جريدة جديدة على جهازه.</p>
+        {newsLink && (
+          <form method="post" onsubmit="return confirm('إيقاف جريدة حبّوك؟ سيتوقف الرابط عن العمل.')">
+            <input type="hidden" name="action" value="delete_newspaper" />
+            <button class="abtn danger" type="submit">أوقفي الجريدة</button>
           </form>
         )}
       </section>
@@ -556,6 +607,8 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
 </script>
 
 <style>
+  .news-edit { margin: 0.75rem 0; }
+  .news-edit summary { cursor: pointer; font-weight: 700; color: var(--color-brand); margin-bottom: 0.75rem; }
   .head { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
   .head h1 { margin: 0; }
   .grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1rem; align-items: start; }

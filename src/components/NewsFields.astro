@@ -1,0 +1,38 @@
+---
+/* The story fields of Habbouk's newspaper, for /admin/newspaper and the newspaper section of an order (see lib/newspaper.ts). */
+import { NEWS_FIELDS, type NewsStory } from '../lib/newspaper';
+
+interface Props { story: NewsStory; prefix?: string }
+const { story, prefix = 'nf' } = Astro.props;
+---
+<div class="news-fields">
+  <div class="nf-row">
+    <div class="afield">
+      <label for={`${prefix}-name`}>اسم البطل</label>
+      <input id={`${prefix}-name`} name="name" value={story.name} maxlength="20" required />
+    </div>
+    <div class="afield">
+      <label for={`${prefix}-gender`}>ولد أو بنت</label>
+      <select id={`${prefix}-gender`} name="gender">
+        <option value="boy" selected={story.gender === 'boy'}>ولد</option>
+        <option value="girl" selected={story.gender === 'girl'}>بنت</option>
+      </select>
+    </div>
+  </div>
+  {NEWS_FIELDS.map((f) => {
+    const id = `${prefix}-${f.key}`;
+    const v = story[f.key];
+    return (
+      <div class="afield">
+        <label for={id}>{f.label}{f.hint && <span class="muted small"> · {f.hint}</span>}</label>
+        {f.kind === 'text'
+          ? <input id={id} name={f.key} value={String(v)} maxlength={f.max} required />
+          : <textarea id={id} name={f.key} rows={f.kind === 'long' ? 3 : Math.max(2, (v as string[]).length)} maxlength={f.kind === 'long' ? f.max : 900} required>{Array.isArray(v) ? v.join('\n') : v}</textarea>}
+      </div>
+    );
+  })}
+</div>
+<style>
+  .nf-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+  .news-fields .small { font-weight: 500; font-size: 0.85rem; }
+</style>

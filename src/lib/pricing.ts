@@ -1,4 +1,4 @@
-import { shippingOnDelivery, governorates as defaultGovernorates, type BoxId, type Catalog, type ItemId } from '../config/catalog';
+import { shippingOnDelivery, governorates as defaultGovernorates, isDigitalBox, type BoxId, type Catalog, type ItemId } from '../config/catalog';
 
 export interface Discount {
   code: string;
@@ -34,11 +34,23 @@ const round = (n: number) => Math.round(n * 100) / 100;
 export const activeBoxes = (c: Catalog) => c.boxes.filter((b) => b.status === 'available').sort((a, b) => a.sort - b.sort);
 export const activeItems = (c: Catalog) => Object.values(c.items).filter((i) => i.status !== 'hidden').sort((a, b) => a.sort - b.sort);
 
+/**
+ * Price of an item as an add-on: its own add-on price, else (digital products: the interactive story,
+ * the coloring book, the newspaper) the price of the digital box that sells it alone. null = only inside boxes.
+ */
+export function addonPriceOf(c: Catalog, id: ItemId): number | null {
+  const it = c.items[id];
+  if (!it) return null;
+  if (it.addonPrice !== null) return it.addonPrice;
+  const own = activeBoxes(c).find((b) => isDigitalBox(b.id) && b.includes.length === 1 && b.includes[0] === id);
+  return own ? own.price : null;
+}
+
 /** Add-ons a customer may pick for this order kind (never items already inside the box). */
 export function allowedAddons(c: Catalog, kind: 'box' | 'addons', box?: BoxId | null): ItemId[] {
   const inBox = new Set(kind === 'box' ? c.boxes.find((b) => b.id === box)?.includes ?? [] : []);
   return activeItems(c)
-    .filter((it) => it.status === 'available' && it.addonPrice !== null && !inBox.has(it.id))
+    .filter((it) => it.status === 'available' && addonPriceOf(c, it.id) !== null && !inBox.has(it.id))
     .filter((it) => (kind === 'addons' ? it.standalone : true))
     .map((it) => it.id);
 }
@@ -54,7 +66,7 @@ export function computePrice(c: Catalog, input: PriceInput, discount?: Discount 
   const allowed = new Set(allowedAddons(c, input.kind, input.box));
   for (const id of new Set(input.addons)) {
     if (!allowed.has(id)) continue;
-    lines.push({ id: `addon:${id}`, amount: c.items[id].addonPrice ?? 0, cost: c.items[id].cost ?? 0 });
+    lines.push({ id: `addon:${id}`, amount: addonPriceOf(c, id) ?? 0, cost: c.items[id].cost ?? 0 });
   }
   const subtotal = round(lines.reduce((s, l) => s + l.amount, 0));
   const cost = round(lines.reduce((s, l) => s + l.cost, 0));

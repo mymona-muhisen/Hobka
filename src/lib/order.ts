@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ages, artStyles, COLOR_BOX, isDigitalBox, type Lang } from '../config/catalog';
+import { ages, artStyles, COLOR_BOX, NEWS_BOX, isDigitalBox, type Lang } from '../config/catalog';
 
 const productId = z.string().trim().regex(/^[a-z0-9-]{1,40}$/);
 const trim = (max: number) => z.string().trim().max(max);
@@ -52,9 +52,10 @@ export const orderSchema = z
     if (o.kind === 'box') {
       if (!o.box) ctx.addIssue({ code: 'custom', path: ['box'], message: 'box required' });
       if (!o.child) ctx.addIssue({ code: 'custom', path: ['child'], message: 'child required' });
-      else if (o.box !== COLOR_BOX && o.child.values.length === 0 && !o.child.ownIdea) ctx.addIssue({ code: 'custom', path: ['child', 'values'], message: 'value or idea required' });
+      else if (o.box !== COLOR_BOX && o.box !== NEWS_BOX && o.child.values.length === 0 && !o.child.ownIdea) ctx.addIssue({ code: 'custom', path: ['child', 'values'], message: 'value or idea required' });
       if (o.photoMode === 'upload' && !o.photoConsent) ctx.addIssue({ code: 'custom', path: ['photoConsent'], message: 'consent required' });
-      if (o.photoMode === 'none' && (o.child?.appearance ?? '').length < 15) ctx.addIssue({ code: 'custom', path: ['child', 'appearance'], message: 'appearance required without photo' });
+      // the newspaper needs no drawing of the child, so no photo and no description
+      if (o.photoMode === 'none' && o.box !== NEWS_BOX && (o.child?.appearance ?? '').length < 15) ctx.addIssue({ code: 'custom', path: ['child', 'appearance'], message: 'appearance required without photo' });
     } else if (o.addons.length === 0) {
       ctx.addIssue({ code: 'custom', path: ['addons'], message: 'pick at least one product' });
     }

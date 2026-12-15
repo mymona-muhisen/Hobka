@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFF8F2">
+<title>دفتر تلوين حبكة</title>
+<meta name="claude:search" content="دفتر تلوين رقمي للأطفال من حبكة: يختار الطفل لوناً ثم يضغط على جزء من الرسمة فيتلوّن. صفحات تلوين بخطوط واضحة، لوحة ألوان، ممحاة، تراجع، تكبير بالإصبعين وحفظ اللوحة كصورة، بهوية حبكة الكريمية والعنابية. Digital coloring book, tap to fill.">
+<style>
+@font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Baloo Bhaijaan 2"; src: url("fonts/BalooBhaijaan2.ttf") format("truetype"); font-weight: 400 800; font-display: swap; }
+
+/* Hobka tokens, as in book-demo and on stories.hobka.workers.dev */
+:root {
+  color-scheme: light;
+  --brand: #771427; --brand-dark: #4E0D1C; --rose: #F3CAD6; --rose-soft: #FBE9EE; --pink: #FBD1DB;
+  --paper: #FFF8F2; --sheet: #FFFCF7; --white: #fff; --ink: #2D2024; --muted: #6F5D63; --border: #E7D9D7; --gold: #E5A93B;
+  --font-body: "Tajawal", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Baloo Bhaijaan 2", "Tajawal", system-ui, sans-serif;
+  --r-md: 1rem; --r-lg: 1.5rem; --r-xl: 2rem;
+  --shadow-card: 0 8px 28px #2d202414; --shadow-lift: 0 14px 40px #4e0d1c24;
+}
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-weight: 500; overscroll-behavior: none; }
+body { background: radial-gradient(ellipse at 50% 30%, #fff 0, var(--paper) 55%, #F7E9E4 100%); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+img { -webkit-user-drag: none; user-select: none; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- frame ---------- */
+.app { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr;
+  padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+.top { display: flex; align-items: center; gap: 8px; height: 56px; }
+.top .logo { height: 26px; flex: none; }
+.top h1 { flex: 1; margin: 0; font-family: var(--font-display); color: var(--brand); font-size: 1.25rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.round { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--border); background: var(--white);
+  display: grid; place-items: center; flex: none; color: var(--brand-dark); padding: 0; transition: transform .15s, background .2s; }
+.round svg { width: 22px; height: 22px; }
+.round:active { transform: scale(.92); }
+.round[disabled] { opacity: .35; cursor: default; }
+.stage { position: relative; min-height: 0; }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px;
+  border-radius: 999px; border: 2px solid transparent; font-weight: 700; font-size: 1rem; white-space: nowrap;
+  transition: background-color .2s, color .2s, transform .15s, box-shadow .15s; text-decoration: none; }
+.btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 0 var(--brand-dark); }
+.btn-primary:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--brand-dark); }
+.btn-secondary { background: var(--white); color: var(--brand-dark); border-color: var(--brand); }
+.btn svg { width: 20px; height: 20px; flex: none; }
+
+/* ---------- gallery ---------- */
+.gallery { position: absolute; inset: 0; overflow-y: auto; padding: 4px 2px 24px; }
+.hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(8px, 3vw, 28px);
+  max-width: 980px; margin: 0 auto; padding: 6px 4px 18px; position: relative; }
+.hero::before { content: ""; position: absolute; inset: -20px 10% auto; height: 120%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, var(--pink) 0, var(--rose-soft) 45%, transparent 70%); }
+.hero img { height: clamp(150px, 30vh, 300px); filter: drop-shadow(0 16px 22px #4e0d1c22); animation: float 5s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-8px); } }
+.say { position: relative; background: var(--white); border-radius: var(--r-xl); padding: clamp(14px, 3vw, 28px); box-shadow: var(--shadow-lift); }
+.say::before { content: ""; position: absolute; top: 40%; right: -11px; width: 24px; height: 24px; background: var(--white); transform: rotate(45deg); border-radius: 4px; }
+.say h2 { margin: 0 0 6px; font-family: var(--font-display); color: var(--brand); font-size: clamp(1.5rem, 5vw, 2.4rem); line-height: 1.2; }
+.say p { margin: 0; color: var(--muted); line-height: 1.75; font-size: clamp(.98rem, 2.6vw, 1.12rem); }
+.cards { list-style: none; margin: 0 auto; padding: 0 4px; max-width: 980px; display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.card { display: grid; gap: 8px; width: 100%; padding: 10px; border-radius: var(--r-lg); border: 2px solid var(--border);
+  background: var(--white); box-shadow: var(--shadow-card); text-align: center; color: var(--brand-dark); font-weight: 700; font-size: 1.02rem;
+  transition: transform .15s, border-color .2s; position: relative; }
+.card:hover { border-color: var(--rose); }
+.card:active { transform: scale(.97); }
+.card .thumb { aspect-ratio: 4 / 5; border-radius: 12px; background: #fff; overflow: hidden; display: grid; place-items: center; border: 1px solid #f0e6e4; }
+.card .thumb svg, .card .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.card .badge { position: absolute; top: 16px; left: 16px; background: var(--brand); color: #fff; font-size: .78rem; padding: 3px 10px; border-radius: 99px; }
+.card.add .thumb { background: var(--rose-soft); border: 2px dashed var(--rose); color: var(--brand); }
+.card.add .thumb svg { width: 46px; height: 46px; }
+.card small { display: block; font-weight: 500; color: var(--muted); font-size: .82rem; }
+.foot { max-width: 980px; margin: 18px auto 0; padding: 0 8px; color: var(--muted); font-size: .9rem; line-height: 1.7; text-align: center; }
+
+/* ---------- painting ---------- */
+.paint { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+.view { position: relative; overflow: hidden; touch-action: none; border-radius: var(--r-lg); }
+.board { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.board canvas { display: block; width: 100%; height: 100%; background: #fff; border-radius: 14px; box-shadow: var(--shadow-lift); }
+.zoom { position: absolute; bottom: 10px; left: 10px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+.zoom .round { width: 40px; height: 40px; box-shadow: var(--shadow-card); }
+.busy { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 700; }
+
+.tools { display: flex; flex-direction: column; gap: 8px; background: var(--white); border-radius: var(--r-xl); padding: 10px; box-shadow: var(--shadow-card); }
+.groups { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.groups::-webkit-scrollbar { display: none; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 99px;
+  border: 2px solid var(--border); background: var(--white); color: var(--brand-dark); font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.chip i { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px #0000001a; }
+.chip[aria-selected=true] { border-color: var(--brand); background: var(--rose-soft); }
+.palette { display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.palette::-webkit-scrollbar { display: none; }
+.sw { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--border);
+  scroll-snap-align: start; display: grid; place-items: center; padding: 0; transition: transform .15s, box-shadow .15s; }
+.sw svg { width: 22px; height: 22px; opacity: 0; transition: opacity .15s; }
+.sw[aria-checked=true] { transform: scale(1.14); box-shadow: 0 0 0 3px var(--brand), 0 6px 14px #4e0d1c33; }
+.sw[aria-checked=true] svg { opacity: 1; }
+.sw.eraser { background: #fff; color: var(--brand-dark); }
+.sw.eraser svg { opacity: 1; }
+.row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.row .grp { display: flex; gap: 8px; }
+.row .btn { min-height: 44px; padding: 0 16px; font-size: .95rem; }
+
+@media (orientation: landscape) and (max-height: 620px) {
+  .paint { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 216px; }
+  .tools { overflow-y: auto; }
+  .palette { flex-wrap: wrap; overflow: visible; justify-content: center; }
+  .row { flex-direction: column; align-items: stretch; }
+  .row .grp { justify-content: center; }
+}
+
+/* ---------- toast, modal, sparks ---------- */
+.toast { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translate(-50%, -14px); z-index: 80; display: flex; align-items: center; gap: 10px;
+  background: var(--white); color: var(--brand-dark); font-weight: 700; padding: 8px 18px 8px 10px; border-radius: 999px; box-shadow: var(--shadow-lift);
+  opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: calc(100% - 20px); }
+.toast img { width: 38px; height: auto; flex: none; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+.modal { position: fixed; inset: 0; z-index: 90; background: #2d202466; display: grid; place-items: center; padding: 16px; }
+.modal .box { background: var(--white); border-radius: var(--r-xl); padding: 18px; width: min(100%, 440px); max-height: 100%; overflow: auto;
+  display: grid; gap: 12px; box-shadow: var(--shadow-lift); text-align: center; }
+.modal h3 { margin: 0; font-family: var(--font-display); color: var(--brand); font-size: 1.6rem; }
+.modal p { margin: 0; color: var(--muted); line-height: 1.7; }
+.modal .art { width: 100%; max-height: 52vh; object-fit: contain; border-radius: 12px; border: 1px solid var(--border); background: #fff; }
+.modal .acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.spark { position: fixed; z-index: 95; pointer-events: none; width: 14px; height: 14px; background: var(--gold);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  animation: spark 1s ease-out forwards; }
+.spark.pink { background: #E86A8D; } .spark.rose { background: var(--brand); }
+@keyframes spark { from { transform: translate(0, 0) rotate(0) scale(1.1); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hero img { animation: none; } .spark { display: none; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <button class="round" id="backBtn" aria-label="رجوع إلى الصفحات" hidden></button>
+    <img class="logo" src="img/logo.png" alt="حبكة">
+    <h1 id="title">دفتر تلوين حبّوك</h1>
+    <button class="round" id="undoBtn" aria-label="تراجع" hidden disabled></button>
+    <button class="round" id="soundBtn" aria-pressed="true" aria-label="الصوت"></button>
+  </header>
+  <main class="stage">
+    <section class="gallery" id="gallery">
+      <div class="hero">
+        <img src="img/habbouk-full.webp" alt="حبّوك">
+        <div class="say">
+          <h2>يلا نلوّن مع حبّوك!</h2>
+          <p>اختاروا صفحة، ثم لوناً من الألوان، واضغطوا على أيّ جزء من الرسمة فيتلوّن.</p>
+        </div>
+      </div>
+      <ul class="cards" id="cards"></ul>
+      <p class="foot">يُحفظ تلوين كل صفحة على هذا الجهاز، فتكمّلونه متى شئتم.</p>
+      <input type="file" id="file" accept="image/*" hidden>
+    </section>
+
+    <section class="paint" id="paint" hidden>
+      <div class="view" id="view">
+        <div class="board" id="board"><canvas id="cv" aria-label="صفحة التلوين: اضغط على أي جزء لتلوينه"></canvas></div>
+        <div class="busy" id="busy">لحظة، نجهّز الصفحة…</div>
+        <div class="zoom">
+          <button class="round" id="zin" aria-label="تكبير"></button>
+          <button class="round" id="zout" aria-label="تصغير"></button>
+        </div>
+      </div>
+      <div class="tools">
+        <div class="groups" id="groups" role="tablist" aria-label="مجموعات الألوان"></div>
+        <div class="palette" id="palette" role="radiogroup" aria-label="الألوان"></div>
+        <div class="row">
+          <div class="grp">
+            <button class="btn btn-secondary" id="clearBtn"></button>
+            <button class="btn btn-secondary" id="saveBtn"></button>
+          </div>
+          <button class="btn btn-primary" id="doneBtn"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"><img src="img/habbouk-face.webp" alt=""><span></span></div>
+<div class="modal" id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mTitle"></div></div>
+
+<script>
+{
+/* ================= helpers ================= */
+const $ = (s) => document.querySelector(s);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const NS = "hobka-coloring:v1:";
+
+const ICON = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7H8V1"/><path d="M8 7l3.5-3.5A8 8 0 1 1 4 14"/></svg>',
+  on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg>',
+  off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  eraser: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5l4 4L10 18H6l-2.5-2.5z"/><path d="M11 9l4 4M6 18h14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>'
+};
+
+/* ================= colors ================= */
+const GROUPS = [
+  { id: "bright", name: "ألوان زاهية", colors: [
+    ["#771427", "عنابي حبكة"], ["#F3CAD6", "وردي حبكة"], ["#FFF8F2", "كريمي"], ["#E5484D", "أحمر"], ["#F783AC", "زهري"],
+    ["#F28C38", "برتقالي"], ["#F2B577", "مشمشي"], ["#FFD43B", "أصفر"], ["#E5A93B", "ذهبي"], ["#8BD17C", "أخضر فاتح"],
+    ["#2F9E44", "أخضر"], ["#74C0FC", "سماوي"], ["#1C7ED6", "أزرق"], ["#1E3A6E", "كحلي"], ["#9775FA", "بنفسجي"],
+    ["#8B5A3C", "بنّي"], ["#ADB5BD", "رمادي"], ["#2D2024", "أسود"]] },
+  { id: "skin", name: "ألوان البشرة", colors: [
+    ["#FBE3D1", "بشرة فاتحة جدًا"], ["#F5C9A0", "بشرة فاتحة"], ["#EDB98E", "بشرة حنطية فاتحة"], ["#DDA070", "بشرة حنطية"],
+    ["#C68650", "بشرة قمحية"], ["#A86B3F", "بشرة سمراء فاتحة"], ["#87532F", "بشرة سمراء"], ["#5E3A22", "بشرة سمراء غامقة"],
+    ["#F2A7A0", "وردي الخدود"], ["#C97B6B", "لون الشفاه"]] },
+  { id: "pastel", name: "باستيل هادئ", colors: [
+    ["#F9D5DC", "وردي باستيل"], ["#FBDCCB", "خوخي"], ["#FFE8C7", "مشمشي باستيل"], ["#FFF3B8", "ليموني"], ["#E3F2C9", "فستقي"],
+    ["#CFEBDD", "نعناعي"], ["#C9E8EE", "سماوي باستيل"], ["#D3E0F5", "أزرق ضبابي"], ["#E2D8F3", "لافندر"], ["#F0DAEB", "ليلكي"],
+    ["#EADFD2", "بيج"], ["#DDE2E6", "رمادي ضبابي"]] }
+];
+const COLORS = GROUPS.flatMap((g) => g.colors);
+const lum = (c) => { const n = parseInt(c.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; };
+const ERASER = "erase";
+
+/* ================= pages (line art drawn as SVG, 800 × 1000) ================= */
+const H = (x, y, s) => `M${x},${y + .9 * s}C${x - 1.25 * s},${y + .05 * s} ${x - .85 * s},${y - 1.05 * s} ${x},${y - .35 * s}C${x + .85 * s},${y - 1.05 * s} ${x + 1.25 * s},${y + .05 * s} ${x},${y + .9 * s}Z`;
+const heart = (x, y, s, a = 0) => `<path d="${H(0, 0, s)}" transform="translate(${x} ${y}) rotate(${a})"/>`;
+const star = (x, y, R, a = -90) => { const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? R * .48 : R, t = (a + i * 36) * Math.PI / 180; p.push((x + r * Math.cos(t)).toFixed(1) + "," + (y + r * Math.sin(t)).toFixed(1)); } return `<polygon points="${p.join(" ")}"/>`; };
+const circ = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}"${fill ? ' fill="#2D2024" stroke="none"' : ""}/>`;
+const cloud = (x, y, w) => { const u = w / 10; return `<path d="M${x - 4 * u},${y + 2 * u}L${x + 4 * u},${y + 2 * u}A${2 * u},${2 * u} 0 0 0 ${x + 4 * u},${y - 2 * u}A${2.6 * u},${2.6 * u} 0 0 0 ${x - .5 * u},${y - 3.2 * u}A${2.4 * u},${2.4 * u} 0 0 0 ${x - 4 * u},${y - u}A${1.5 * u},${1.5 * u} 0 0 0 ${x - 4 * u},${y + 2 * u}Z"/>`; };
+const sun = (x, y, r) => circ(x, y, r) + Array.from({ length: 8 }, (_, i) => { const t = i * Math.PI / 4; return `<path d="M${(x + (r + 14) * Math.cos(t)).toFixed(1)},${(y + (r + 14) * Math.sin(t)).toFixed(1)}L${(x + (r + 38) * Math.cos(t)).toFixed(1)},${(y + (r + 38) * Math.sin(t)).toFixed(1)}"/>`; }).join("");
+const wrap = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000"><rect width="800" height="1000" fill="#fff"/><g fill="none" stroke="#2D2024" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="20" width="760" height="960" rx="34"/>${body}</g></svg>`;
+
+const PAGES = [
+  { id: "aws", name: "أوس بطل حبكة", src: "img/page-aws.png" },
+  { id: "mama", name: "مع أمّي", src: "img/page-mama.png" },
+  { id: "pot", name: "أصيص الغيمة", svg: wrap(
+    sun(130, 150, 48) + cloud(610, 165, 190) + cloud(470, 280, 90) +
+    `<path d="M20,862 Q210,826 400,858 T780,846"/>` +
+    `<path d="M250,830L550,830C600,830 620,790 600,760C650,740 640,670 590,670C590,620 530,600 500,630C480,590 420,585 400,620C380,585 320,590 300,630C270,600 210,620 210,670C160,670 150,740 200,760C180,790 200,830 250,830Z"/>` +
+    circ(350, 722, 11, 1) + circ(450, 722, 11, 1) + `<path d="M372,758Q400,784 428,758"/>` + circ(316, 754, 17) + circ(484, 754, 17) +
+    `<path d="M393,624C386,540 396,470 395,404L407,404C407,470 416,540 408,624Z"/>` +
+    `<path d="M396,500C340,455 280,465 248,505C300,548 362,538 396,500Z"/><path d="M394,501Q320,500 262,507"/>` +
+    `<path d="M406,452C460,402 530,412 562,454C512,500 452,492 406,452Z"/><path d="M408,453Q480,454 548,456"/>` +
+    Array.from({ length: 6 }, (_, i) => { const a = -90 + i * 60, t = a * Math.PI / 180; return `<ellipse cx="${(401 + 60 * Math.cos(t)).toFixed(1)}" cy="${(340 + 60 * Math.sin(t)).toFixed(1)}" rx="32" ry="22" transform="rotate(${a} ${(401 + 60 * Math.cos(t)).toFixed(1)} ${(340 + 60 * Math.sin(t)).toFixed(1)})"/>`; }).join("") +
+    circ(401, 340, 30) + heart(150, 440, 26, -12) + heart(670, 560, 22, 10) + heart(120, 690, 18) + star(690, 400, 26) + star(110, 300, 18) +
+    `<path d="M110,930 L110,890 M95,905 L110,890 L125,905"/>`
+  ) },
+  { id: "box", name: "صندوق حبكة", svg: wrap(
+    `<path d="M20,862L780,862"/>` +
+    `<rect x="200" y="555" width="400" height="285" rx="12"/><rect x="175" y="470" width="450" height="85" rx="14"/>` +
+    `<rect x="372" y="470" width="56" height="85"/><rect x="372" y="555" width="56" height="285"/>` +
+    `<path d="M400,470C340,380 260,410 300,455C320,475 370,472 400,470Z"/><path d="M400,470C460,380 540,410 500,455C480,475 430,472 400,470Z"/>` +
+    circ(400, 458, 18) + `<path d="M${H(286, 700, 46).slice(1)}"/>` + star(514, 700, 56) +
+    circ(240, 600, 11) + circ(560, 600, 11) + circ(240, 800, 11) + circ(560, 800, 11) + circ(330, 805, 12) + circ(470, 805, 12) +
+    heart(130, 260, 40, -10) + heart(680, 300, 34, 12) + heart(105, 560, 24) + heart(705, 640, 26) +
+    star(640, 140, 40) + star(170, 120, 30) + star(400, 220, 34) + circ(300, 320, 12) + circ(520, 300, 10) + circ(250, 420, 8) + circ(560, 380, 9) +
+    heart(400, 930, 22) + star(250, 925, 22) + star(550, 925, 22)
+  ) },
+  { id: "house", name: "بيت الحكايات", svg: wrap(
+    sun(120, 140, 46) + cloud(630, 160, 170) +
+    `<path d="M20,830L230,830M570,830L780,830"/>` +
+    `<path d="M480,396L480,350L530,350L530,443.5"/><rect x="470" y="328" width="70" height="22" rx="6"/>` + circ(520, 300, 12) + circ(546, 268, 15) + circ(576, 232, 18) +
+    `<rect x="230" y="510" width="340" height="320"/><path d="M200,510L400,320L600,510Z"/>` + circ(400, 432, 34) + heart(400, 438, 15) +
+    `<path d="M360,830L360,705A40,40 0 0 1 440,705L440,830"/>` + circ(428, 772, 6, 1) +
+    `<rect x="260" y="570" width="80" height="80" rx="6"/><path d="M300,570L300,650M260,610L340,610"/><rect x="252" y="650" width="96" height="22" rx="6"/>` +
+    `<path d="M${H(500, 612, 40).slice(1)}"/>` +
+    `<path d="M372,832C360,880 320,930 296,980M428,832C440,880 480,930 504,980"/>` +
+    cloud(690, 600, 180) + `<path d="M672,636L664,830M708,636L716,830"/>` + circ(650, 566, 12) + circ(726, 556, 12) + circ(700, 608, 11) +
+    heart(90, 750, 18) + heart(160, 735, 18) + `<path d="M90,767L90,830M160,752L160,830"/>` + star(640, 900, 22) + star(140, 910, 22) +
+    `<path d="M300,180q15,-14 30,0q15,-14 30,0M420,130q12,-11 24,0q12,-11 24,0"/>`
+  ) },
+  { id: "doctor", name: "الطبيب الصغير", svg: wrap(
+    `<path d="M20,880L780,880"/>` +
+    `<rect x="200" y="560" width="400" height="300" rx="30"/><path d="M200,620L600,620"/>` +
+    `<path d="M330,560L330,500Q330,470 360,470L440,470Q470,470 470,500L470,560M355,560L355,512Q355,495 372,495L428,495Q445,495 445,512L445,560"/>` +
+    `<rect x="385" y="606" width="30" height="28" rx="5"/>` + circ(400, 742, 82) +
+    `<path d="M375,682L425,682L425,717L460,717L460,767L425,767L425,802L375,802L375,767L340,767L340,717L375,717Z"/>` +
+    `<path d="M${H(225, 300, 100).slice(1)}"/><path d="M140,300L188,300L208,262L234,346L254,280L270,300L312,300"/>` +
+    `<path d="M548,170Q560,250 600,300M652,170Q640,250 600,300M600,300C600,380 690,370 680,430"/>` + circ(548, 160, 11) + circ(652, 160, 11) + circ(680, 462, 32) + circ(680, 462, 15) +
+    `<path d="M80,560A18,18 0 0 1 116,560L116,760A28,28 0 1 1 80,760Z"/><path d="M98,600L98,772M116,610L104,610M116,650L104,650M116,690L104,690"/>` +
+    `<g transform="rotate(-18 430 210)"><rect x="345" y="180" width="170" height="60" rx="30"/><rect x="400" y="180" width="60" height="60"/>` + circ(418, 198, 4, 1) + circ(442, 198, 4, 1) + circ(418, 222, 4, 1) + circ(442, 222, 4, 1) + `</g>` +
+    star(705, 780, 42) + star(120, 440, 28) + heart(700, 620, 28) + heart(400, 935, 24) + star(250, 935, 20) + star(550, 935, 20)
+  ) },
+  { id: "hearts", name: "قلوب ونجوم", svg: wrap(
+    circ(400, 505, 330) + circ(400, 505, 250) + circ(400, 505, 170) + `<path d="M${H(400, 512, 105).slice(1)}"/>` + heart(400, 512, 48) +
+    Array.from({ length: 8 }, (_, i) => { const a = i * 45, t = (a - 90) * Math.PI / 180; return heart(+(400 + 210 * Math.cos(t)).toFixed(1), +(505 + 210 * Math.sin(t)).toFixed(1), 28, a + 180); }).join("") +
+    Array.from({ length: 8 }, (_, i) => { const a = i * 45 + 22.5, t = (a - 90) * Math.PI / 180; return star(+(400 + 290 * Math.cos(t)).toFixed(1), +(505 + 290 * Math.sin(t)).toFixed(1), 30, a - 90); }).join("") +
+    heart(105, 115, 38) + heart(695, 115, 38) + heart(105, 905, 38) + heart(695, 905, 38) + star(400, 935, 26) + star(400, 80, 26)
+  ) }
+];
+const MINE = { id: "mine", name: "صفحتي" };
+
+/* ================= state ================= */
+const S = { page: null, color: COLORS[0][0], group: GROUPS.some((g) => g.id === store.get(NS + "group")) ? store.get(NS + "group") : GROUPS[0].id, sound: store.get(NS + "sound") !== "0", undo: [] };
+let G = null;          // geometry of the open page
+let AC = null;
+
+/* ================= sound ================= */
+const ctx = () => { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); } if (AC && AC.state === "suspended") AC.resume(); return AC; };
+function tone(f, dur, { type = "sine", gain = .18, at = 0, to } = {}) {
+  if (!S.sound || !ctx()) return;
+  const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + .05);
+}
+const popSound = () => tone(420 + Math.random() * 160, .16, { to: 900 + Math.random() * 200 });
+const cheer = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, { at: i * .09, type: "triangle", gain: .14 }));
+
+/* ================= toast & sparkle ================= */
+let toastT = 0;
+function toast(msg, ms = 2200) {
+  const t = $("#toast"); t.querySelector("span").textContent = msg; t.classList.add("on");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), ms);
+}
+function sparkle(x, y, n = 14) {
+  if (reduced) return;
+  const cls = ["", "pink", "rose"];
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("i"); s.className = "spark " + cls[i % 3];
+    s.style.left = x + "px"; s.style.top = y + "px";
+    const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 110;
+    s.style.setProperty("--dx", Math.cos(a) * d + "px"); s.style.setProperty("--dy", Math.sin(a) * d - 30 + "px");
+    s.style.setProperty("--r", Math.random() * 180 + "deg");
+    document.body.appendChild(s); setTimeout(() => s.remove(), 1100);
+  }
+}
+
+/* ================= gallery ================= */
+function thumbFor(p) {
+  const t = store.get(NS + "thumb:" + p.id);
+  if (t) return `<img src="${t}" alt="">`;
+  if (p.id === "mine") { const m = store.get(NS + "mine"); return m ? `<img src="${m}" alt="">` : ICON.upload; }
+  return p.src ? `<img src="${p.src}" alt="">` : p.svg;
+}
+function renderGallery() {
+  const mine = store.get(NS + "mine");
+  const list = PAGES.concat(mine ? [MINE] : []);
+  $("#cards").innerHTML = list.map((p) => `<li><button class="card" data-id="${p.id}"><span class="thumb">${thumbFor(p)}</span>${p.name}${store.get(NS + "fill:" + p.id) ? '<span class="badge">بدأنا بها</span>' : ""}</button></li>`).join("") +
+    `<li><button class="card add" id="addBtn"><span class="thumb">${ICON.upload}</span>${mine ? "تبديل صفحتي" : "صفحة من جهازك"}<small>صورة رسمة بخطوط سوداء</small></button></li>`;
+}
+$("#cards").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  ctx();
+  if (b.id === "addBtn") { $("#file").click(); return; }
+  const p = b.dataset.id === "mine" ? MINE : PAGES.find((x) => x.id === b.dataset.id);
+  if (p) openPage(p);
+});
+$("#file").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const url = await prepUpload(f);
+    if (!store.set(NS + "mine", url)) { toast("الصورة كبيرة على ذاكرة المتصفح، جرّبوا صورة أصغر"); return; }
+    store.del(NS + "fill:mine"); store.del(NS + "thumb:mine");
+    renderGallery(); openPage(MINE);
+  } catch { toast("ما قدرنا نفتح هذه الصورة"); }
+});
+// Clean a photo or scan of a coloring page: grey, stretch contrast, downscale. Stored as JPEG to stay small.
+function prepUpload(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1100 / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h), a = d.data, hist = new Uint32Array(256), L = new Uint8Array(w * h);
+      for (let i = 0, j = 0; i < a.length; i += 4, j++) { const l = (a[i] * 299 + a[i + 1] * 587 + a[i + 2] * 114) / 1000 | 0; L[j] = l; hist[l]++; }
+      let lo = 0, hi = 255, acc = 0; const n = w * h;
+      for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * .02) { lo = v; break; } }
+      acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * .25) { hi = v; break; } }
+      const span = Math.max(1, hi - lo);
+      for (let j = 0, i = 0; j < L.length; j++, i += 4) { const v = Math.max(0, Math.min(255, (L[j] - lo) * 255 / span)); a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
+      g.putImageData(d, 0, 0); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", .9));
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(); };
+    img.src = u;
+  });
+}
+
+/* ================= open a page: rasterise, find regions ================= */
+function loadImage(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+async function rasterize(p) {
+  let img, W = 900, Ht;
+  if (p.svg) {
+    Ht = 1125;
+    const blob = new Blob([p.svg.replace("<svg ", `<svg width="${W}" height="${Ht}" `)], { type: "image/svg+xml" });
+    const u = URL.createObjectURL(blob); try { img = await loadImage(u); } finally { URL.revokeObjectURL(u); }
+  } else {
+    img = await loadImage(p.src || store.get(NS + "mine"));
+    Ht = Math.round(W * img.naturalHeight / img.naturalWidth);
+    if (Ht > 1400) { W = Math.round(W * 1400 / Ht); Ht = 1400; }
+  }
+  const c = document.createElement("canvas"); c.width = W; c.height = Ht;
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, Ht); g.drawImage(img, 0, 0, W, Ht);
+  return { W, H: Ht, data: g.getImageData(0, 0, W, Ht).data };
+}
+// Regions: every light pixel joins its 4-connected neighbours; dark pixels are lines and go to the nearest region,
+// so a fill reaches right under the line and leaves no white halo.
+function segment({ W, H: Ht, data }) {
+  const n = W * Ht, lum = new Uint8Array(n), lab = new Int32Array(n), stack = new Int32Array(n);
+  for (let i = 0, j = 0; j < n; i += 4, j++) lum[j] = (data[i] * 299 + data[i + 1] * 587 + data[i + 2] * 114) / 1000 | 0;
+  const THR = 165; let next = 0;
+  for (let s = 0; s < n; s++) {
+    if (lab[s] || lum[s] < THR) continue;
+    next++; let sp = 0; stack[sp++] = s; lab[s] = next;
+    while (sp) {
+      const p = stack[--sp], x = p % W;
+      if (x > 0 && !lab[p - 1] && lum[p - 1] >= THR) { lab[p - 1] = next; stack[sp++] = p - 1; }
+      if (x < W - 1 && !lab[p + 1] && lum[p + 1] >= THR) { lab[p + 1] = next; stack[sp++] = p + 1; }
+      if (p >= W && !lab[p - W] && lum[p - W] >= THR) { lab[p - W] = next; stack[sp++] = p - W; }
+      if (p < n - W && !lab[p + W] && lum[p + W] >= THR) { lab[p + W] = next; stack[sp++] = p + W; }
+    }
+  }
+  // grow regions into line pixels (breadth first)
+  let qh = 0, qt = 0; const q = stack;
+  for (let p = 0; p < n; p++) if (!lab[p]) { const x = p % W; if ((x > 0 && lab[p - 1]) || (x < W - 1 && lab[p + 1]) || (p >= W && lab[p - W]) || (p < n - W && lab[p + W])) q[qt++] = p; }
+  const pending = new Uint8Array(n); for (let i = 0; i < qt; i++) pending[q[i]] = 1;
+  while (qh < qt) {
+    const p = q[qh++], x = p % W;
+    let best = 0, bl = 999;
+    const look = (o) => { if (lab[o] && lum[o] < bl + 1000) { if (!best || lum[o] > bl) { best = lab[o]; bl = lum[o]; } } };
+    if (x > 0) look(p - 1); if (x < W - 1) look(p + 1); if (p >= W) look(p - W); if (p < n - W) look(p + W);
+    if (!best) continue;
+    lab[p] = best;
+    const push = (o) => { if (!lab[o] && !pending[o]) { pending[o] = 1; q[qt++] = o; } };
+    if (x > 0) push(p - 1); if (x < W - 1) push(p + 1); if (p >= W) push(p - W); if (p < n - W) push(p + W);
+  }
+  // pixel lists per region (counting sort) + bounding boxes
+  const R = next + 1, cnt = new Int32Array(R + 1), box = new Int32Array(R * 4);
+  for (let r = 0; r < R; r++) { box[r * 4] = W; box[r * 4 + 1] = Ht; box[r * 4 + 2] = -1; box[r * 4 + 3] = -1; }
+  for (let p = 0; p < n; p++) { const r = lab[p]; cnt[r + 1]++; const x = p % W, y = (p / W) | 0, b = r * 4;
+    if (x < box[b]) box[b] = x; if (y < box[b + 1]) box[b + 1] = y; if (x > box[b + 2]) box[b + 2] = x; if (y > box[b + 3]) box[b + 3] = y; }
+  for (let r = 0; r < R; r++) cnt[r + 1] += cnt[r];
+  const pix = new Int32Array(n), fillp = cnt.slice(0, R);
+  for (let p = 0; p < n; p++) pix[fillp[lab[p]]++] = p;
+  return { W, H: Ht, n, lum, lab, start: cnt, pix, box, R };
+}
+
+async function openPage(p) {
+  S.page = p; S.undo = []; updUndo();
+  $("#title").textContent = p.name;
+  $("#gallery").hidden = true; $("#paint").hidden = false; $("#backBtn").hidden = false; $("#undoBtn").hidden = false;
+  $("#busy").hidden = false; $("#board").style.visibility = "hidden";
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20)));
+  try {
+    const seg = segment(await rasterize(p));
+    const cv = $("#cv"); cv.width = seg.W; cv.height = seg.H;
+    const g = cv.getContext("2d"), img = g.createImageData(seg.W, seg.H);
+    G = { ...seg, g, img, col: new Uint8Array(seg.n * 3).fill(255), fills: {} };
+    let saved = {}; try { saved = JSON.parse(store.get(NS + "fill:" + p.id) || "{}"); } catch {}
+    for (const k in saved) if (+k > 0 && +k < G.R) { G.fills[k] = saved[k]; paintRegion(+k, saved[k]); }
+    compose(0, 0, G.W - 1, G.H - 1); g.putImageData(img, 0, 0);
+    fit(); $("#board").style.visibility = ""; $("#busy").hidden = true;
+    if (!store.get(NS + "hello")) { toast("اختاروا لوناً، ثم اضغطوا على الرسمة!", 3200); store.set(NS + "hello", "1"); }
+  } catch (err) {
+    $("#busy").textContent = "ما قدرنا نفتح الصفحة، جرّبوا مرة ثانية.";
+  }
+}
+function backToGallery() {
+  if (G) saveThumb(true);
+  G = null; S.page = null;
+  $("#paint").hidden = true; $("#gallery").hidden = false; $("#backBtn").hidden = true; $("#undoBtn").hidden = true;
+  $("#title").textContent = "دفتر تلوين حبّوك";
+  renderGallery();
+}
+
+/* ================= painting ================= */
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+function paintRegion(r, color) {
+  const [R, Gc, B] = color ? hex(color) : [255, 255, 255], { pix, start, col } = G;
+  for (let i = start[r], e = start[r + 1]; i < e; i++) { const p = pix[i] * 3; col[p] = R; col[p + 1] = Gc; col[p + 2] = B; }
+}
+// shown pixel = chosen colour × line art, so lines stay dark over any colour
+function compose(x0, y0, x1, y1) {
+  const { W, col, lum, img } = G, d = img.data;
+  for (let y = y0; y <= y1; y++) for (let x = x0, p = y * W + x0; x <= x1; x++, p++) {
+    const l = lum[p], c = p * 3, i = p * 4;
+    d[i] = col[c] * l / 255; d[i + 1] = col[c + 1] * l / 255; d[i + 2] = col[c + 2] * l / 255; d[i + 3] = 255;
+  }
+}
+function fillAt(px, py) {
+  if (!G) return;
+  const p = py * G.W + px, r = G.lab[p]; if (!r) return;
+  const next = S.color === ERASER ? null : S.color, prev = G.fills[r] || null;
+  if (prev === next) { if (next) toast("هذا الجزء ملوّن بنفس اللون"); return; }
+  S.undo.push({ r, prev }); if (S.undo.length > 200) S.undo.shift(); updUndo();
+  setRegion(r, next, px, py);
+  if (next) popSound(); else tone(300, .12, { to: 180 });
+}
+function setRegion(r, color, ox, oy) {
+  if (color) G.fills[r] = color; else delete G.fills[r];
+  const b = r * 4, x0 = G.box[b], y0 = G.box[b + 1], x1 = G.box[b + 2], y1 = G.box[b + 3];
+  const [R, Gc, B] = color ? hex(color) : [255, 255, 255], { pix, start, col, W } = G, s = start[r], e = start[r + 1];
+  const done = () => { paintRegion(r, color); compose(x0, y0, x1, y1); G.g.putImageData(G.img, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); persist(); };
+  if (reduced || ox == null || e - s < 400) { done(); return; }
+  // ripple: colour spreads out from the tap
+  const maxD = Math.hypot(Math.max(ox - x0, x1 - ox), Math.max(oy - y0, y1 - oy)), t0 = performance.now(), dur = 260 + Math.min(260, maxD * .4), cur = G;
+  let last = -1;
+  const step = (now) => {
+    if (G !== cur) return;
+    const k = Math.min(1, (now - t0) / dur), rad = maxD * (1 - (1 - k) ** 2), r2 = rad * rad, l2 = last < 0 ? -1 : last * last;
+    for (let i = s; i < e; i++) { const p = pix[i], dx = p % W - ox, dy = (p / W | 0) - oy, d2 = dx * dx + dy * dy;
+      if (d2 <= r2 && d2 > l2) { const c = p * 3; col[c] = R; col[c + 1] = Gc; col[c + 2] = B; } }
+    last = rad; compose(x0, y0, x1, y1); G.g.putImageData(G.img, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    if (k < 1) requestAnimationFrame(step); else done();
+  };
+  requestAnimationFrame(step);
+}
+let persistT = 0;
+function persist() {
+  if (!G || !S.page) return;
+  const id = S.page.id, has = Object.keys(G.fills).length;
+  if (has) store.set(NS + "fill:" + id, JSON.stringify(G.fills)); else { store.del(NS + "fill:" + id); store.del(NS + "thumb:" + id); }
+  clearTimeout(persistT); persistT = setTimeout(() => saveThumb(false), 700);
+}
+function saveThumb(now) {
+  if (!G || !S.page || !Object.keys(G.fills).length) return;
+  const c = document.createElement("canvas"), k = 240 / G.W; c.width = 240; c.height = Math.round(G.H * k);
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage($("#cv"), 0, 0, c.width, c.height);
+  store.set(NS + "thumb:" + S.page.id, c.toDataURL("image/jpeg", .8));
+}
+function undo() {
+  const u = S.undo.pop(); updUndo(); if (!u || !G) return;
+  setRegion(u.r, u.prev); tone(330, .12, { to: 250 });
+}
+function updUndo() { $("#undoBtn").disabled = !S.undo.length; }
+
+/* ================= palette & tools ================= */
+function renderPalette() {
+  const g = GROUPS.find((x) => x.id === S.group) || GROUPS[0];
+  $("#groups").innerHTML = GROUPS.map((x) => `<button class="chip" role="tab" aria-selected="${x === g}" data-g="${x.id}"><i style="background:linear-gradient(90deg,${x.colors[1][0]} 0 33%,${x.colors[3][0]} 33% 66%,${x.colors[6][0]} 66%)"></i>${x.name}</button>`).join("");
+  $("#palette").innerHTML = g.colors.map(([c, n]) => `<button class="sw" role="radio" aria-checked="${c === S.color}" aria-label="${n}" title="${n}" data-c="${c}" style="background:${c};color:${lum(c) > .62 ? "#4E0D1C" : "#fff"}">${ICON.check}</button>`).join("") +
+    `<button class="sw eraser" role="radio" aria-checked="${S.color === ERASER}" aria-label="ممحاة" data-c="${ERASER}">${ICON.eraser}</button>`;
+}
+$("#groups").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip"); if (!b || b.dataset.g === S.group) return;
+  S.group = b.dataset.g; store.set(NS + "group", S.group); renderPalette(); $("#palette").scrollLeft = 0;
+  tone(520, .06, { gain: .08 });
+});
+$("#palette").addEventListener("click", (e) => {
+  const b = e.target.closest(".sw"); if (!b) return;
+  S.color = b.dataset.c; ctx();
+  $("#palette").querySelectorAll(".sw").forEach((x) => x.setAttribute("aria-checked", x === b));
+  tone(S.color === ERASER ? 260 : 600, .08, { gain: .1 });
+});
+
+/* ================= view: fit, pinch zoom, pan, tap ================= */
+const V = { s: 1, x: 0, y: 0, base: 1, bw: 0, bh: 0 };
+function fit() {
+  if (!G) return;
+  const r = $("#view").getBoundingClientRect(), pad = 6;
+  V.base = Math.min((r.width - pad * 2) / G.W, (r.height - pad * 2) / G.H);
+  V.bw = G.W * V.base; V.bh = G.H * V.base;
+  const b = $("#board"); b.style.width = V.bw + "px"; b.style.height = V.bh + "px";
+  V.s = 1; V.x = (r.width - V.bw) / 2; V.y = (r.height - V.bh) / 2; apply();
+}
+function clampV() {
+  const r = $("#view").getBoundingClientRect(), w = V.bw * V.s, h = V.bh * V.s;
+  V.x = w <= r.width ? (r.width - w) / 2 : Math.min(40, Math.max(r.width - w - 40, V.x));
+  V.y = h <= r.height ? (r.height - h) / 2 : Math.min(40, Math.max(r.height - h - 40, V.y));
+}
+function apply() { clampV(); $("#board").style.transform = `translate(${V.x}px,${V.y}px) scale(${V.s})`; }
+function zoomAt(f, cx, cy) {
+  const ns = Math.min(6, Math.max(1, V.s * f)); f = ns / V.s;
+  V.x = cx - (cx - V.x) * f; V.y = cy - (cy - V.y) * f; V.s = ns; apply();
+}
+const ptrs = new Map(); let gesture = null;
+const view = $("#view");
+const local = (e) => { const r = view.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+view.addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".zoom")) return;
+  view.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, local(e));
+  if (ptrs.size === 1) gesture = { kind: "tap", sx: e.clientX, sy: e.clientY, ox: V.x, oy: V.y, ex: e.clientX, ey: e.clientY };
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gesture = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), s: V.s, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ox: V.x, oy: V.y }; }
+});
+view.addEventListener("pointermove", (e) => {
+  if (!ptrs.has(e.pointerId) || !gesture) return;
+  ptrs.set(e.pointerId, local(e));
+  if (gesture.kind === "pinch" && ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const ns = Math.min(6, Math.max(1, gesture.s * d / gesture.d)), f = ns / gesture.s;
+    V.s = ns; V.x = mx - (gesture.mx - gesture.ox) * f; V.y = my - (gesture.my - gesture.oy) * f; apply();
+  } else if (gesture.kind !== "pinch") {
+    const dx = e.clientX - gesture.sx, dy = e.clientY - gesture.sy;
+    if (gesture.kind === "tap" && Math.hypot(dx, dy) > 10 && V.s > 1) gesture.kind = "pan";
+    if (gesture.kind === "pan") { V.x = gesture.ox + dx; V.y = gesture.oy + dy; apply(); }
+    gesture.ex = e.clientX; gesture.ey = e.clientY;
+  }
+});
+const endPtr = (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (gesture && gesture.kind === "tap" && ptrs.size === 0 && e.type === "pointerup" && Math.hypot(e.clientX - gesture.sx, e.clientY - gesture.sy) <= 10) {
+    const r = $("#cv").getBoundingClientRect();
+    const px = Math.floor((e.clientX - r.left) / r.width * G.W), py = Math.floor((e.clientY - r.top) / r.height * G.H);
+    if (px >= 0 && py >= 0 && px < G.W && py < G.H) fillAt(px, py);
+  }
+  if (ptrs.size === 0) gesture = null; else if (gesture && gesture.kind === "pinch") gesture = { kind: "none" };
+};
+view.addEventListener("pointerup", endPtr); view.addEventListener("pointercancel", endPtr);
+view.addEventListener("wheel", (e) => { e.preventDefault(); const p = local(e); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
+$("#zin").onclick = () => { const r = view.getBoundingClientRect(); zoomAt(1.5, r.width / 2, r.height / 2); };
+$("#zout").onclick = () => { const r = view.getBoundingClientRect(); zoomAt(1 / 1.5, r.width / 2, r.height / 2); };
+let rz = 0; new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(fit); }).observe(view);
+
+/* ================= finished picture, save, clear ================= */
+async function snapshot() {
+  const c = document.createElement("canvas"), pad = Math.round(G.W * .04), foot = Math.round(G.W * .09);
+  c.width = G.W + pad * 2; c.height = G.H + pad * 2 + foot;
+  const g = c.getContext("2d"); g.fillStyle = "#FFF8F2"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage($("#cv"), pad, pad);
+  try { const logo = await loadImage("img/logo.png"); const lh = foot * .55, lw = lh * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, (c.width - lw) / 2, G.H + pad * 1.5 + (foot - lh) / 2, lw, lh); } catch {}
+  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  return { url: c.toDataURL("image/png"), blob };
+}
+// Inside Claude's viewer, files are saved through its downloads capability; on the Hobka site a normal download link works.
+let DL = null;
+if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then((d) => { DL = d; }).catch(() => {});
+function download(blob, url, name) {
+  if (DL) {
+    DL.save({ filename: name, data: blob }).then(() => toast("حُفظت اللوحة!")).catch((e) => {
+      if (e && e.code === "declined") return;
+      toast(e && e.code === "host_unavailable" ? "افتحوا الصفحة من المتصفح لحفظ الصورة" : "ما قدرنا نحفظ الصورة، اضغطوا مطوّلاً عليها");
+    });
+    return;
+  }
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+function modal(html) { const m = $("#modal"); m.querySelector(".box").innerHTML = html; m.hidden = false; const f = m.querySelector("button, a"); if (f) f.focus(); }
+function closeModal() { $("#modal").hidden = true; }
+$("#modal").addEventListener("click", (e) => { if (e.target.id === "modal" || e.target.closest("[data-close]")) closeModal(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#modal").hidden) closeModal();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && G) { e.preventDefault(); undo(); }
+});
+async function showPicture(done) {
+  if (!G) return;
+  const { url, blob } = await snapshot(), name = "hobka-" + S.page.id + ".png";
+  modal(`${done ? '<h3 id="mTitle">واو! لوحة رائعة</h3><p>حبّوك فخور بكم. احفظوا اللوحة لتروها لأهلكم وأصدقائكم.</p>' : '<h3 id="mTitle">حفظ اللوحة</h3>'}
+    <img class="art" src="${url}" alt="اللوحة الملوّنة">
+    <p style="font-size:.88rem">إن لم يبدأ التحميل، اضغطوا مطوّلاً على الصورة واختاروا «حفظ الصورة».</p>
+    <div class="acts"><button class="btn btn-primary" id="dlBtn">${ICON.save} تحميل الصورة</button><button class="btn btn-secondary" data-close>${done ? "أكمل التلوين" : "إغلاق"}</button></div>`);
+  $("#dlBtn").onclick = () => download(blob, url, name);
+}
+$("#saveBtn").onclick = () => showPicture(false);
+$("#doneBtn").onclick = (e) => {
+  if (!G) return;
+  if (!Object.keys(G.fills).length) { toast("لوّنوا جزءاً واحداً على الأقل أولاً"); return; }
+  const r = e.currentTarget.getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top, 22); cheer(); saveThumb(true);
+  setTimeout(() => showPicture(true), reduced ? 0 : 500);
+};
+$("#clearBtn").onclick = () => {
+  if (!G || !Object.keys(G.fills).length) return;
+  modal(`<h3 id="mTitle">نمسح كل الألوان؟</h3><p>ترجع الصفحة بيضاء كما كانت.</p>
+    <div class="acts"><button class="btn btn-primary" id="yesClear">${ICON.trash} امسح الألوان</button><button class="btn btn-secondary" data-close>لا، ارجع</button></div>`);
+  $("#yesClear").onclick = () => {
+    G.fills = {}; G.col.fill(255); compose(0, 0, G.W - 1, G.H - 1); G.g.putImageData(G.img, 0, 0);
+    S.undo = []; updUndo(); persist(); closeModal(); toast("صفحة جديدة نظيفة!");
+  };
+};
+
+/* ================= header ================= */
+const sb = $("#soundBtn");
+const syncSound = () => { sb.innerHTML = S.sound ? ICON.on : ICON.off; sb.setAttribute("aria-pressed", S.sound); };
+sb.onclick = () => { S.sound = !S.sound; store.set(NS + "sound", S.sound ? "1" : "0"); syncSound(); if (S.sound) tone(660, .12); };
+$("#backBtn").innerHTML = ICON.back; $("#backBtn").onclick = backToGallery;
+$("#undoBtn").innerHTML = ICON.undo; $("#undoBtn").onclick = undo;
+$("#zin").innerHTML = ICON.plus; $("#zout").innerHTML = ICON.minus;
+$("#clearBtn").innerHTML = ICON.trash + " مسح";
+$("#saveBtn").innerHTML = ICON.save + " حفظ";
+$("#doneBtn").innerHTML = ICON.star + " خلّصت!";
+
+syncSound(); renderPalette(); renderGallery();
+}
+</script>
+</body>
+</html>

@@ -462,7 +462,7 @@ async function openPage(p) {
     const seg = segment(await rasterize(p));
     const cv = $("#cv"); cv.width = seg.W; cv.height = seg.H;
     const g = cv.getContext("2d"), img = g.createImageData(seg.W, seg.H);
-    G = { ...seg, g, img, col: new Uint8Array(seg.n * 3).fill(255), fills: {} };
+    G = { ...seg, g, img, col: new Uint8Array(seg.n * 3).fill(255), fills: {}, anim: {} };
     let saved = {}; try { saved = JSON.parse(store.get(NS + "fill:" + p.id) || "{}"); } catch {}
     for (const k in saved) if (+k > 0 && +k < G.R) { G.fills[k] = saved[k]; paintRegion(+k, saved[k]); }
     compose(0, 0, G.W - 1, G.H - 1); g.putImageData(img, 0, 0);
@@ -505,15 +505,17 @@ function fillAt(px, py) {
 }
 function setRegion(r, color, ox, oy) {
   if (color) G.fills[r] = color; else delete G.fills[r];
+  // a newer change to the same region (a quick second tap, undo, clear) stops this one's ripple
+  const tok = G.anim[r] = (G.anim[r] || 0) + 1, live = () => G === cur && G.anim[r] === tok, cur = G;
   const b = r * 4, x0 = G.box[b], y0 = G.box[b + 1], x1 = G.box[b + 2], y1 = G.box[b + 3];
   const [R, Gc, B] = color ? hex(color) : [255, 255, 255], { pix, start, col, W } = G, s = start[r], e = start[r + 1];
-  const done = () => { paintRegion(r, color); compose(x0, y0, x1, y1); G.g.putImageData(G.img, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); persist(); };
+  const done = () => { if (!live()) return; paintRegion(r, color); compose(x0, y0, x1, y1); G.g.putImageData(G.img, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); persist(); };
   if (reduced || ox == null || e - s < 400) { done(); return; }
   // ripple: colour spreads out from the tap
-  const maxD = Math.hypot(Math.max(ox - x0, x1 - ox), Math.max(oy - y0, y1 - oy)), t0 = performance.now(), dur = 260 + Math.min(260, maxD * .4), cur = G;
+  const maxD = Math.hypot(Math.max(ox - x0, x1 - ox), Math.max(oy - y0, y1 - oy)), t0 = performance.now(), dur = 260 + Math.min(260, maxD * .4);
   let last = -1;
   const step = (now) => {
-    if (G !== cur) return;
+    if (!live()) return;
     const k = Math.min(1, (now - t0) / dur), rad = maxD * (1 - (1 - k) ** 2), r2 = rad * rad, l2 = last < 0 ? -1 : last * last;
     for (let i = s; i < e; i++) { const p = pix[i], dx = p % W - ox, dy = (p / W | 0) - oy, d2 = dx * dx + dy * dy;
       if (d2 <= r2 && d2 > l2) { const c = p * 3; col[c] = R; col[c + 1] = Gc; col[c + 2] = B; } }
@@ -670,7 +672,7 @@ $("#clearBtn").onclick = () => {
   modal(`<h3 id="mTitle">نمسح كل الألوان؟</h3><p>ترجع الصفحة بيضاء كما كانت.</p>
     <div class="acts"><button class="btn btn-primary" id="yesClear">${ICON.trash} امسح الألوان</button><button class="btn btn-secondary" data-close>لا، ارجع</button></div>`);
   $("#yesClear").onclick = () => {
-    G.fills = {}; G.col.fill(255); compose(0, 0, G.W - 1, G.H - 1); G.g.putImageData(G.img, 0, 0);
+    G.fills = {}; G.anim = {}; G.col.fill(255); compose(0, 0, G.W - 1, G.H - 1); G.g.putImageData(G.img, 0, 0);
     S.undo = []; updUndo(); persist(); closeModal(); toast("صفحة جديدة نظيفة!");
   };
 };

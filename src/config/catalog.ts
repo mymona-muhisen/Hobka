@@ -114,7 +114,7 @@ export const newspaperDigital = { demoUrl: '/newspaper/' };
 export const DIGITAL_BOXES: readonly string[] = [DIGITAL_BOX, COLOR_BOX, NEWS_BOX];
 export const isDigitalBox = (id: string | null | undefined) => !!id && DIGITAL_BOXES.includes(id);
 /** منتجات أُضيفت بعد أول تشغيل: تُنسخ إلى قاعدة البيانات مرة واحدة إن لم تكن موجودة (ولو محذوفة) */
-export const laterDefaults = { items: ['ibook', 'coloring', 'inews'], boxes: [DIGITAL_BOX, COLOR_BOX, NEWS_BOX] };
+export const laterDefaults = { items: ['ibook', 'coloring', 'inews', 'talkgroup'], boxes: [DIGITAL_BOX, COLOR_BOX, NEWS_BOX] };
 
 export const defaultItems: Record<ItemId, Item> = {
   story: {
@@ -170,6 +170,18 @@ export const defaultItems: Record<ItemId, Item> = {
     personalized: false,
     status: 'available',
     addonPrice: 8,
+    standalone: true,
+  },
+  // the printed group card game (its cards are the deck edited in /admin/game). Price and photo: /admin/products
+  talkgroup: {
+    id: 'talkgroup',
+    cost: 0, // PLACEHOLDER
+    sort: 6,
+    name: { ar: 'حبكتك مع الأصحاب', en: 'Hobka Talk with friends' },
+    desc: { ar: 'لعبة بطاقات جماعية للأصدقاء من عمر 10 إلى 13 سنة: أسئلة تفتح الحديث، ومفاجآت تغيّر طريقة الإجابة، وتحديات يحلّها الفريق معاً. من 3 إلى 6 لاعبين، بلا فائز ولا خاسر.', en: 'A group card game for friends aged 10 to 13: questions that open up conversation, surprises that change how you answer, and challenges the team solves together. 3 to 6 players, no winners or losers.' },
+    personalized: false,
+    status: 'available',
+    addonPrice: 5.5,
     standalone: true,
   },
   puzzle: {

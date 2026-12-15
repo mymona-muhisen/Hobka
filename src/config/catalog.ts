@@ -166,7 +166,7 @@ export const defaultItems: Record<ItemId, Item> = {
     cost: 0, // PLACEHOLDER
     sort: 5,
     name: { ar: 'عدّة الزراعة «حديقتي مع حبّوك»', en: '"My garden with Habbouk" planting kit' },
-    desc: { ar: 'بروشور وبذور وأصيص صغير، ليزرع طفلك نبتته ويعتني بها.', en: 'A guide, seeds and a small pot so your child can grow and care for a plant.' },
+    desc: { ar: 'أصيص الغيمة وبذور وتربة وبروشور زراعة، ليزرع طفلك نبتته ويعتني بها.', en: 'A cloud pot, seeds, soil and a planting guide so your child can grow and care for a plant.' },
     personalized: false,
     status: 'available',
     addonPrice: 8,
@@ -382,7 +382,7 @@ export const artStyles = [
 ];
 
 // ─────────────────────────────── حدود أخرى
-export const ages = { min: 2, max: 12 };
+export const ages = { min: 5, max: 12 };
 export const storyLanguages: { id: Lang; name: Text }[] = [
   { id: 'ar', name: { ar: 'العربية', en: 'Arabic' } },
   { id: 'en', name: { ar: 'الإنجليزية', en: 'English' } },

@@ -8,7 +8,7 @@ export const ui = {
     nav: { home: 'الرئيسية', boxes: 'الصناديق', how: 'كيف تعمل؟', habbouk: 'حبّوك', faq: 'الأسئلة', order: 'اطلب قصة لطفلك', menu: 'القائمة', close: 'إغلاق' },
     meta: {
       homeTitle: 'حبكة | قصص أطفال مخصّصة بطلها طفلك، هدية مطبوعة في سوريا',
-      homeDesc: 'اطلب قصة أطفال مطبوعة بطلها طفلك، باسمه وشكله وقيمة تختارها، مع ستيكرات بشكله الكرتوني وصورة مع حبّوك بالكاميرا. هدية مميزة للأطفال من 2 إلى 12 سنة، توصيل في دمشق وريفها وشحن لكل المحافظات السورية.',
+      homeDesc: 'اطلب قصة أطفال مطبوعة بطلها طفلك، باسمه وشكله وقيمة تختارها، مع ستيكرات بشكله الكرتوني وصورة مع حبّوك بالكاميرا. هدية مميزة للأطفال من 5 إلى 12 سنة، توصيل في دمشق وبعض مناطق ريفها وشحن لكل المحافظات السورية.',
     },
     hero: {
       eyebrow: 'حكاية تُصنع لطفلك',
@@ -56,10 +56,10 @@ export const ui = {
       items: [
         { q: 'كيف أطلب قصة لطفلي؟', a: 'اضغط «اطلب قصة لطفلك»، واملأ الخطوات القصيرة، ثم أرسل الطلب. يصلك رقم الطلب وزر لمتابعته معنا على واتساب.' },
         { q: 'متى أدفع؟', a: 'لا تدفع شيئاً عند الطلب. نرسل لك رسمة طفلك خلال {draft}، وبعد موافقتك على الشبه تدفع المبلغ كاملاً بالتحويل (شام كاش أو حوالة)، ثم نبدأ الطباعة.' },
-        { q: 'ما الأعمار المناسبة؟', a: 'من سنتين إلى 12 سنة. نكيّف طول النص وأسلوبه حسب عمر الطفل.' },
+        { q: 'ما الأعمار المناسبة؟', a: 'من 5 إلى 12 سنة. نكيّف طول النص وأسلوبه حسب عمر الطفل.' },
         { q: 'هل يمكن أن تكون القصة بالإنجليزية؟', a: 'نعم، تختار لغة القصة عند الطلب: العربية أو الإنجليزية.' },
         { q: 'لماذا تحتاجون صورة طفلي؟', a: 'الصورة اختيارية، وتساعدنا ليشبه بطلُ القصة طفلَك. يمكنك رفعها في الموقع أو إرسالها على واتساب. لا ننشرها أبداً.' },
-        { q: 'أين توصلون، وكم الشحن؟', a: 'نوصل إلى دمشق وريفها، ونشحن إلى كل المحافظات السورية. أجور الشحن لا تدخل في مبلغ الطلب: تدفعها لشركة التوصيل عند استلام الصندوق، وتختلف حسب المحافظة.' },
+        { q: 'أين توصلون، وكم الشحن؟', a: 'نوصل إلى دمشق وبعض مناطق ريفها، ونشحن إلى كل المحافظات السورية. أجور الشحن لا تدخل في مبلغ الطلب: تدفعها لشركة التوصيل عند استلام الصندوق، وتختلف حسب المحافظة.' },
         { q: 'هل أرى القصة قبل الطباعة؟', a: 'لا، القصة مفاجأة لك ولطفلك. نرسل لك فقط شكل طفلك في الرسم، وإن لم يعجبك الشبه تكتب ملاحظاتك فنعدّله قبل الدفع.' },
         { q: 'كم يستغرق الطلب حتى يصل؟', a: 'حوالي أسبوعين من الطلب إلى الاستلام: نرسل رسمة طفلك خلال {draft}، وبعد موافقتك والدفع تأخذ الطباعة {print}، ثم التوصيل. إن كانت هدية لمناسبة، اطلب قبلها بأسبوعين على الأقل.' },
         { q: 'أريدها هدية ولا أملك صورة للطفل، هل يمكن؟', a: 'نعم. الصورة اختيارية، ويكفي أن تصف شكله: لون الشعر والبشرة والعينين، وطول الشعر، والنظارات إن وُجدت. يمكنك أيضاً كتابة إهداء يُطبع في أول القصة، وتوصيل الصندوق إلى أي عنوان تكتبه في الطلب.' },
@@ -76,7 +76,7 @@ export const ui = {
     nav: { home: 'Home', boxes: 'Boxes', how: 'How it works', habbouk: 'Habbouk', faq: 'FAQ', order: 'Order a story', menu: 'Menu', close: 'Close' },
     meta: {
       homeTitle: 'Hobka | Personalized children’s books starring your child, Syria',
-      homeDesc: 'Order a printed personalized storybook starring your child, with their name, look and a value you choose, plus stickers of their cartoon self and a photo with Habbouk through the camera. A unique gift for ages 2–12, delivered across Syria.',
+      homeDesc: 'Order a printed personalized storybook starring your child, with their name, look and a value you choose, plus stickers of their cartoon self and a photo with Habbouk through the camera. A unique gift for ages 5–12, delivered across Syria.',
     },
     hero: {
       eyebrow: 'A story made for your child',
@@ -124,10 +124,10 @@ export const ui = {
       items: [
         { q: 'How do I order?', a: 'Tap “Order a story”, complete the short steps and send. You get an order number and a button to follow up with us on WhatsApp.' },
         { q: 'When do I pay?', a: 'Nothing at ordering. We send your child’s drawing within {draft}. Once you approve the likeness, you pay the full amount by transfer (Sham Cash or remittance) and we start printing.' },
-        { q: 'Which ages?', a: 'From 2 to 12 years. We adapt the text length and style to the child’s age.' },
+        { q: 'Which ages?', a: 'From 5 to 12 years. We adapt the text length and style to the child’s age.' },
         { q: 'Can the story be in English?', a: 'Yes. You choose the story language when ordering: Arabic or English.' },
         { q: 'Why a photo of my child?', a: 'It’s optional and helps the hero look like your child. Upload it here or send it on WhatsApp. We never publish it.' },
-        { q: 'Where do you deliver, and how much is shipping?', a: 'We deliver in Damascus and Rif Dimashq and ship to every Syrian governorate. Shipping is not part of the order amount: you pay it to the delivery company when the box arrives, and it depends on the governorate.' },
+        { q: 'Where do you deliver, and how much is shipping?', a: 'We deliver in Damascus and some areas of Rif Dimashq and ship to every Syrian governorate. Shipping is not part of the order amount: you pay it to the delivery company when the box arrives, and it depends on the governorate.' },
         { q: 'Do I see the story before printing?', a: 'No, the story is a surprise for you and your child. We only send your child’s drawn look; if the likeness isn’t right, write your notes and we adjust it before payment.' },
         { q: 'How long until it arrives?', a: 'About two weeks from order to delivery: we send your child’s drawing within {draft}, printing takes {print} after you approve and pay, then delivery. If it’s a gift for an occasion, order at least two weeks ahead.' },
         { q: 'It’s a gift and I don’t have a photo of the child. Is that OK?', a: 'Yes. The photo is optional; a description is enough: hair, skin and eye colour, hair length, and glasses if any. You can also write a dedication printed at the start of the story, and have the box delivered to any address you enter.' },

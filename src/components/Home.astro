@@ -243,7 +243,9 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
               <div class="sa-media">
                 {productImage('item', s)
                   ? <img src={productImage('item', s)!} alt="" loading="lazy" width="600" height="450" />
-                  : <span class="sa-icon" aria-hidden="true"><Icon name={s.id === 'planting' ? 'sprout' : s.id === 'cards' ? 'hands' : 'gift'} /></span>}
+                  : s.id === 'talkgroup'
+                    ? <span class="sa-icon sa-logo" aria-hidden="true"><img src="/game/two.png" alt="" loading="lazy" width="160" height="140" /></span>
+                    : <span class="sa-icon" aria-hidden="true"><Icon name={s.id === 'planting' ? 'sprout' : s.id === 'cards' ? 'hands' : 'gift'} /></span>}
                 {s.wasAddon && occ && <span class="badge sa-sale">{offLabel(occ, lang)}</span>}
               </div>
               <div class="sa-body">
@@ -439,6 +441,7 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
   .sa-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .sa-icon { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-brand); }
   .sa-icon :global(svg) { width: 52px; height: 52px; stroke-width: 1.4; }
+  .sa-logo img { position: static; width: 42%; max-width: 150px; height: auto; object-fit: contain; }
   .sa-sale { position: absolute; top: var(--space-2); inset-inline-start: var(--space-2); background: var(--color-apricot); color: var(--color-brand-dark); font-size: 0.78rem; }
   .sa-body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4) var(--space-6); }
   .sa-body h4 { font-family: var(--font-display); font-size: 1.15rem; color: var(--color-brand-dark); margin: 0; line-height: 1.35; }

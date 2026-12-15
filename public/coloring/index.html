@@ -79,6 +79,9 @@ img { -webkit-user-drag: none; user-select: none; }
 .card.add .thumb { background: var(--rose-soft); border: 2px dashed var(--rose); color: var(--brand); }
 .card.add .thumb svg { width: 46px; height: 46px; }
 .card small { display: block; font-weight: 500; color: var(--muted); font-size: .82rem; }
+.lvl { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.lvl b { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+.lvl b.on { background: var(--gold); }
 .foot { max-width: 980px; margin: 18px auto 0; padding: 0 8px; color: var(--muted); font-size: .9rem; line-height: 1.7; text-align: center; }
 
 /* ---------- painting ---------- */
@@ -91,7 +94,11 @@ img { -webkit-user-drag: none; user-select: none; }
 .busy { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 700; }
 
 .tools { display: flex; flex-direction: column; gap: 8px; background: var(--white); border-radius: var(--r-xl); padding: 10px; box-shadow: var(--shadow-card); }
-.groups { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.trow { display: flex; gap: 8px; align-items: center; }
+.cur { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 3px var(--brand), 0 6px 14px #4e0d1c33;
+  display: grid; place-items: center; padding: 0; color: var(--brand-dark); transition: background-color .2s; }
+.cur svg { width: 24px; height: 24px; }
+.groups { flex: 1; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .groups::-webkit-scrollbar { display: none; }
 .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 99px;
   border: 2px solid var(--border); background: var(--white); color: var(--brand-dark); font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
@@ -111,6 +118,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .row .btn { min-height: 44px; padding: 0 16px; font-size: .95rem; }
 
 @media (orientation: landscape) and (max-height: 620px) {
+  .trow { flex-direction: column; }
+  .groups { flex-wrap: wrap; justify-content: center; }
   .paint { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 216px; }
   .tools { overflow-y: auto; }
   .palette { flex-wrap: wrap; overflow: visible; justify-content: center; }
@@ -130,6 +139,11 @@ img { -webkit-user-drag: none; user-select: none; }
 .modal h3 { margin: 0; font-family: var(--font-display); color: var(--brand); font-size: 1.6rem; }
 .modal p { margin: 0; color: var(--muted); line-height: 1.7; }
 .modal .art { width: 100%; max-height: 52vh; object-fit: contain; border-radius: 12px; border: 1px solid var(--border); background: #fff; }
+.modal .name { display: grid; gap: 6px; text-align: start; font-weight: 700; color: var(--brand-dark); }
+.modal .name input { min-height: 46px; padding: 0 14px; border-radius: 14px; border: 2px solid var(--border); background: var(--paper); font-size: 1.05rem; }
+.modal .name input:focus { border-color: var(--brand); outline: none; }
+.modal .order { display: grid; gap: 8px; background: var(--rose-soft); border-radius: var(--r-lg); padding: 12px; }
+.modal .order p { color: var(--brand-dark); font-weight: 700; }
 .modal .acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .spark { position: fixed; z-index: 95; pointer-events: none; width: 14px; height: 14px; background: var(--gold);
   clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
@@ -172,7 +186,10 @@ img { -webkit-user-drag: none; user-select: none; }
         </div>
       </div>
       <div class="tools">
-        <div class="groups" id="groups" role="tablist" aria-label="مجموعات الألوان"></div>
+        <div class="trow">
+          <button class="cur" id="cur" aria-label="اللون المختار"></button>
+          <div class="groups" id="groups" role="tablist" aria-label="مجموعات الألوان"></div>
+        </div>
         <div class="palette" id="palette" role="radiogroup" aria-label="الألوان"></div>
         <div class="row">
           <div class="grp">
@@ -199,6 +216,24 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
 const NS = "hobka-coloring:v1:";
+// The uploaded page can be large: keep it in IndexedDB, with localStorage as the fallback (and to read older saves).
+const big = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    try { const r = indexedDB.open("hobka-coloring", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }
+    catch (e) { rej(e); }
+  }));
+  const tx = (mode, fn) => open().then((db) => new Promise((res, rej) => {
+    const t = db.transaction("kv", mode), q = fn(t.objectStore("kv"));
+    t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error);
+  }));
+  return {
+    get: (k) => tx("readonly", (s) => s.get(k)).then((v) => v || store.get(k), () => store.get(k)),
+    set: (k, v) => tx("readwrite", (s) => s.put(v, k)).then(() => { store.del(k); return true; }, () => store.set(k, v)),
+    del: (k) => { store.del(k); return tx("readwrite", (s) => s.delete(k)).catch(() => {}); }
+  };
+})();
+let MINE_URL = null;
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
@@ -245,9 +280,9 @@ const sun = (x, y, r) => circ(x, y, r) + Array.from({ length: 8 }, (_, i) => { c
 const wrap = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000"><rect width="800" height="1000" fill="#fff"/><g fill="none" stroke="#2D2024" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="20" width="760" height="960" rx="34"/>${body}</g></svg>`;
 
 const PAGES = [
-  { id: "aws", name: "أوس بطل حبكة", src: "img/page-aws.png" },
-  { id: "mama", name: "مع أمّي", src: "img/page-mama.png" },
-  { id: "pot", name: "أصيص الغيمة", svg: wrap(
+  { id: "aws", name: "أوس بطل حبكة", level: 2, src: "img/page-aws.png" },
+  { id: "mama", name: "مع أمّي", level: 3, src: "img/page-mama.png" },
+  { id: "pot", level: 1, name: "أصيص الغيمة", svg: wrap(
     sun(130, 150, 48) + cloud(610, 165, 190) + cloud(470, 280, 90) +
     `<path d="M20,862 Q210,826 400,858 T780,846"/>` +
     `<path d="M250,830L550,830C600,830 620,790 600,760C650,740 640,670 590,670C590,620 530,600 500,630C480,590 420,585 400,620C380,585 320,590 300,630C270,600 210,620 210,670C160,670 150,740 200,760C180,790 200,830 250,830Z"/>` +
@@ -259,7 +294,7 @@ const PAGES = [
     circ(401, 340, 30) + heart(150, 440, 26, -12) + heart(670, 560, 22, 10) + heart(120, 690, 18) + star(690, 400, 26) + star(110, 300, 18) +
     `<path d="M110,930 L110,890 M95,905 L110,890 L125,905"/>`
   ) },
-  { id: "box", name: "صندوق حبكة", svg: wrap(
+  { id: "box", level: 1, name: "صندوق حبكة", svg: wrap(
     `<path d="M20,862L780,862"/>` +
     `<rect x="200" y="555" width="400" height="285" rx="12"/><rect x="175" y="470" width="450" height="85" rx="14"/>` +
     `<rect x="372" y="470" width="56" height="85"/><rect x="372" y="555" width="56" height="285"/>` +
@@ -270,7 +305,7 @@ const PAGES = [
     star(640, 140, 40) + star(170, 120, 30) + star(400, 220, 34) + circ(300, 320, 12) + circ(520, 300, 10) + circ(250, 420, 8) + circ(560, 380, 9) +
     heart(400, 930, 22) + star(250, 925, 22) + star(550, 925, 22)
   ) },
-  { id: "house", name: "بيت الحكايات", svg: wrap(
+  { id: "house", level: 1, name: "بيت الحكايات", svg: wrap(
     sun(120, 140, 46) + cloud(630, 160, 170) +
     `<path d="M20,830L230,830M570,830L780,830"/>` +
     `<path d="M480,396L480,350L530,350L530,443.5"/><rect x="470" y="328" width="70" height="22" rx="6"/>` + circ(520, 300, 12) + circ(546, 268, 15) + circ(576, 232, 18) +
@@ -283,7 +318,7 @@ const PAGES = [
     heart(90, 750, 18) + heart(160, 735, 18) + `<path d="M90,767L90,830M160,752L160,830"/>` + star(640, 900, 22) + star(140, 910, 22) +
     `<path d="M300,180q15,-14 30,0q15,-14 30,0M420,130q12,-11 24,0q12,-11 24,0"/>`
   ) },
-  { id: "doctor", name: "الطبيب الصغير", svg: wrap(
+  { id: "doctor", level: 1, name: "الطبيب الصغير", svg: wrap(
     `<path d="M20,880L780,880"/>` +
     `<rect x="200" y="560" width="400" height="300" rx="30"/><path d="M200,620L600,620"/>` +
     `<path d="M330,560L330,500Q330,470 360,470L440,470Q470,470 470,500L470,560M355,560L355,512Q355,495 372,495L428,495Q445,495 445,512L445,560"/>` +
@@ -295,7 +330,7 @@ const PAGES = [
     `<g transform="rotate(-18 430 210)"><rect x="345" y="180" width="170" height="60" rx="30"/><rect x="400" y="180" width="60" height="60"/>` + circ(418, 198, 4, 1) + circ(442, 198, 4, 1) + circ(418, 222, 4, 1) + circ(442, 222, 4, 1) + `</g>` +
     star(705, 780, 42) + star(120, 440, 28) + heart(700, 620, 28) + heart(400, 935, 24) + star(250, 935, 20) + star(550, 935, 20)
   ) },
-  { id: "hearts", name: "قلوب ونجوم", svg: wrap(
+  { id: "hearts", level: 1, name: "قلوب ونجوم", svg: wrap(
     circ(400, 505, 330) + circ(400, 505, 250) + circ(400, 505, 170) + `<path d="M${H(400, 512, 105).slice(1)}"/>` + heart(400, 512, 48) +
     Array.from({ length: 8 }, (_, i) => { const a = i * 45, t = (a - 90) * Math.PI / 180; return heart(+(400 + 210 * Math.cos(t)).toFixed(1), +(505 + 210 * Math.sin(t)).toFixed(1), 28, a + 180); }).join("") +
     Array.from({ length: 8 }, (_, i) => { const a = i * 45 + 22.5, t = (a - 90) * Math.PI / 180; return star(+(400 + 290 * Math.cos(t)).toFixed(1), +(505 + 290 * Math.sin(t)).toFixed(1), 30, a - 90); }).join("") +
@@ -303,6 +338,9 @@ const PAGES = [
   ) }
 ];
 const MINE = { id: "mine", name: "صفحتي" };
+const LEVELS = ["", "سهلة", "متوسطة", "صعبة"];
+const levelTag = (n) => n ? `<span class="lvl" aria-label="الصعوبة: ${LEVELS[n]}">${[1, 2, 3].map((i) => `<b class="${i <= n ? "on" : ""}"></b>`).join("")} ${LEVELS[n]}</span>` : "";
+const ORDER_URL = "https://stories.hobka.workers.dev/order";
 
 /* ================= state ================= */
 const S = { page: null, color: COLORS[0][0], group: GROUPS.some((g) => g.id === store.get(NS + "group")) ? store.get(NS + "group") : GROUPS[0].id, sound: store.get(NS + "sound") !== "0", undo: [] };
@@ -344,13 +382,13 @@ function sparkle(x, y, n = 14) {
 function thumbFor(p) {
   const t = store.get(NS + "thumb:" + p.id);
   if (t) return `<img src="${t}" alt="">`;
-  if (p.id === "mine") { const m = store.get(NS + "mine"); return m ? `<img src="${m}" alt="">` : ICON.upload; }
+  if (p.id === "mine") return MINE_URL ? `<img src="${MINE_URL}" alt="">` : ICON.upload;
   return p.src ? `<img src="${p.src}" alt="">` : p.svg;
 }
 function renderGallery() {
-  const mine = store.get(NS + "mine");
+  const mine = MINE_URL;
   const list = PAGES.concat(mine ? [MINE] : []);
-  $("#cards").innerHTML = list.map((p) => `<li><button class="card" data-id="${p.id}"><span class="thumb">${thumbFor(p)}</span>${p.name}${store.get(NS + "fill:" + p.id) ? '<span class="badge">بدأنا بها</span>' : ""}</button></li>`).join("") +
+  $("#cards").innerHTML = list.map((p) => `<li><button class="card" data-id="${p.id}"><span class="thumb">${thumbFor(p)}</span>${p.name}${levelTag(p.level)}${store.get(NS + "fill:" + p.id) ? '<span class="badge">بدأنا بها</span>' : ""}</button></li>`).join("") +
     `<li><button class="card add" id="addBtn"><span class="thumb">${ICON.upload}</span>${mine ? "تبديل صفحتي" : "صفحة من جهازك"}<small>صورة رسمة بخطوط سوداء</small></button></li>`;
 }
 $("#cards").addEventListener("click", (e) => {
@@ -365,7 +403,8 @@ $("#file").addEventListener("change", async (e) => {
   if (!f) return;
   try {
     const url = await prepUpload(f);
-    if (!store.set(NS + "mine", url)) { toast("الصورة كبيرة على ذاكرة المتصفح، جرّبوا صورة أصغر"); return; }
+    if (!(await big.set(NS + "mine", url))) { toast("الصورة كبيرة على ذاكرة المتصفح، جرّبوا صورة أصغر"); return; }
+    MINE_URL = url;
     store.del(NS + "fill:mine"); store.del(NS + "thumb:mine");
     renderGallery(); openPage(MINE);
   } catch { toast("ما قدرنا نفتح هذه الصورة"); }
@@ -402,7 +441,7 @@ async function rasterize(p) {
     const blob = new Blob([p.svg.replace("<svg ", `<svg width="${W}" height="${Ht}" `)], { type: "image/svg+xml" });
     const u = URL.createObjectURL(blob); try { img = await loadImage(u); } finally { URL.revokeObjectURL(u); }
   } else {
-    img = await loadImage(p.src || store.get(NS + "mine"));
+    img = await loadImage(p.src || MINE_URL);
     Ht = Math.round(W * img.naturalHeight / img.naturalWidth);
     if (Ht > 1400) { W = Math.round(W * 1400 / Ht); Ht = 1400; }
   }
@@ -539,6 +578,12 @@ function saveThumb(now) {
 }
 function undo() {
   const u = S.undo.pop(); updUndo(); if (!u || !G) return;
+  if (u.all) {
+    G.anim = {}; G.fills = { ...u.all }; G.col.fill(255);
+    for (const k in G.fills) paintRegion(+k, G.fills[k]);
+    compose(0, 0, G.W - 1, G.H - 1); G.g.putImageData(G.img, 0, 0); persist();
+    tone(330, .12, { to: 250 }); toast("رجعت الألوان!"); return;
+  }
   setRegion(u.r, u.prev); tone(330, .12, { to: 250 });
 }
 function updUndo() { $("#undoBtn").disabled = !S.undo.length; }
@@ -550,6 +595,17 @@ function renderPalette() {
   $("#palette").innerHTML = g.colors.map(([c, n]) => `<button class="sw" role="radio" aria-checked="${c === S.color}" aria-label="${n}" title="${n}" data-c="${c}" style="background:${c};color:${lum(c) > .62 ? "#4E0D1C" : "#fff"}">${ICON.check}</button>`).join("") +
     `<button class="sw eraser" role="radio" aria-checked="${S.color === ERASER}" aria-label="ممحاة" data-c="${ERASER}">${ICON.eraser}</button>`;
 }
+function syncCur() {
+  const c = $("#cur"), all = GROUPS.flatMap((g) => g.colors), hit = all.find(([x]) => x === S.color);
+  if (S.color === ERASER) { c.style.background = "#fff"; c.innerHTML = ICON.eraser; c.setAttribute("aria-label", "اللون المختار: ممحاة"); return; }
+  c.style.background = S.color; c.innerHTML = ""; c.setAttribute("aria-label", "اللون المختار: " + (hit ? hit[1] : ""));
+}
+$("#cur").addEventListener("click", () => {
+  const g = GROUPS.find((x) => x.colors.some(([c]) => c === S.color));
+  if (!g || g.id === S.group) return;
+  S.group = g.id; store.set(NS + "group", S.group); renderPalette();
+  const b = $("#palette").querySelector('.sw[aria-checked="true"]'); if (b) b.scrollIntoView({ block: "nearest", inline: "center" });
+});
 $("#groups").addEventListener("click", (e) => {
   const b = e.target.closest(".chip"); if (!b || b.dataset.g === S.group) return;
   S.group = b.dataset.g; store.set(NS + "group", S.group); renderPalette(); $("#palette").scrollLeft = 0;
@@ -557,7 +613,7 @@ $("#groups").addEventListener("click", (e) => {
 });
 $("#palette").addEventListener("click", (e) => {
   const b = e.target.closest(".sw"); if (!b) return;
-  S.color = b.dataset.c; ctx();
+  S.color = b.dataset.c; ctx(); syncCur();
   $("#palette").querySelectorAll(".sw").forEach((x) => x.setAttribute("aria-checked", x === b));
   tone(S.color === ERASER ? 260 : 600, .08, { gain: .1 });
 });
@@ -622,12 +678,23 @@ $("#zout").onclick = () => { const r = view.getBoundingClientRect(); zoomAt(1 / 
 let rz = 0; new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(fit); }).observe(view);
 
 /* ================= finished picture, save, clear ================= */
-async function snapshot() {
+async function snapshot(name) {
   const c = document.createElement("canvas"), pad = Math.round(G.W * .04), foot = Math.round(G.W * .09);
   c.width = G.W + pad * 2; c.height = G.H + pad * 2 + foot;
   const g = c.getContext("2d"); g.fillStyle = "#FFF8F2"; g.fillRect(0, 0, c.width, c.height);
   g.drawImage($("#cv"), pad, pad);
-  try { const logo = await loadImage("img/logo.png"); const lh = foot * .55, lw = lh * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, (c.width - lw) / 2, G.H + pad * 1.5 + (foot - lh) / 2, lw, lh); } catch {}
+  const fy = G.H + pad * 1.5;
+  try {
+    const logo = await loadImage("img/logo.png"), lh = foot * .55, lw = lh * logo.naturalWidth / logo.naturalHeight;
+    g.drawImage(logo, name ? pad : (c.width - lw) / 2, fy + (foot - lh) / 2, lw, lh);
+  } catch {}
+  if (name) {
+    const size = Math.round(foot * .42);
+    try { await document.fonts.load(`700 ${size}px "Baloo Bhaijaan 2"`); } catch {}
+    g.direction = "rtl"; g.textAlign = "right"; g.textBaseline = "middle"; g.fillStyle = "#771427";
+    g.font = `700 ${size}px "Baloo Bhaijaan 2", "Tajawal", sans-serif`;
+    g.fillText("بريشة " + name, c.width - pad, fy + foot / 2, c.width * .62);
+  }
   const blob = await new Promise((r) => c.toBlob(r, "image/png"));
   return { url: c.toDataURL("image/png"), blob };
 }
@@ -651,14 +718,23 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("#modal").hidden) closeModal();
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && G) { e.preventDefault(); undo(); }
 });
+const esc = (t) => t.replace(/[&<>"']/g, (ch) => "&#" + ch.charCodeAt(0) + ";");
 async function showPicture(done) {
   if (!G) return;
-  const { url, blob } = await snapshot(), name = "hobka-" + S.page.id + ".png";
+  const file = "hobka-" + S.page.id + ".png";
+  let kid = (store.get(NS + "kid") || "").slice(0, 20), shot = await snapshot(kid), seq = 0;
   modal(`${done ? '<h3 id="mTitle">واو! لوحة رائعة</h3><p>حبّوك فخور بكم. احفظوا اللوحة لتروها لأهلكم وأصدقائكم.</p>' : '<h3 id="mTitle">حفظ اللوحة</h3>'}
-    <img class="art" src="${url}" alt="اللوحة الملوّنة">
+    <img class="art" id="art" src="${shot.url}" alt="اللوحة الملوّنة">
+    <label class="name">اسم الرسّام أو الرسّامة (يُكتب على اللوحة)<input id="kid" maxlength="20" autocomplete="off" value="${esc(kid)}" placeholder="مثلاً: أوس"></label>
     <p style="font-size:.88rem">إن لم يبدأ التحميل، اضغطوا مطوّلاً على الصورة واختاروا «حفظ الصورة».</p>
-    <div class="acts"><button class="btn btn-primary" id="dlBtn">${ICON.save} تحميل الصورة</button><button class="btn btn-secondary" data-close>${done ? "أكمل التلوين" : "إغلاق"}</button></div>`);
-  $("#dlBtn").onclick = () => download(blob, url, name);
+    <div class="acts"><button class="btn btn-primary" id="dlBtn">${ICON.save} تحميل الصورة</button><button class="btn btn-secondary" data-close>${done ? "أكمل التلوين" : "إغلاق"}</button></div>
+    ${done ? `<div class="order"><p>هل تريدون قصة من حبكة بطلها طفلكم، باسمه وصورته؟</p><a class="btn btn-secondary" href="${ORDER_URL}" target="_blank" rel="noopener">اطلبوا قصة باسم طفلكم</a></div>` : ""}`);
+  let t = 0;
+  $("#kid").addEventListener("input", (e) => {
+    kid = e.target.value.trim().slice(0, 20); store.set(NS + "kid", kid);
+    clearTimeout(t); t = setTimeout(async () => { const my = ++seq, s2 = await snapshot(kid); if (my !== seq || $("#modal").hidden) return; shot = s2; const a = $("#art"); if (a) a.src = shot.url; }, 300);
+  });
+  $("#dlBtn").onclick = async () => { clearTimeout(t); const my = ++seq, s2 = await snapshot(kid); if (my === seq) shot = s2; download(shot.blob, shot.url, file); };
 }
 $("#saveBtn").onclick = () => showPicture(false);
 $("#doneBtn").onclick = (e) => {
@@ -669,11 +745,12 @@ $("#doneBtn").onclick = (e) => {
 };
 $("#clearBtn").onclick = () => {
   if (!G || !Object.keys(G.fills).length) return;
-  modal(`<h3 id="mTitle">نمسح كل الألوان؟</h3><p>ترجع الصفحة بيضاء كما كانت.</p>
+  modal(`<h3 id="mTitle">نمسح كل الألوان؟</h3><p>ترجع الصفحة بيضاء كما كانت، ويمكنكم إرجاع الألوان بزر التراجع.</p>
     <div class="acts"><button class="btn btn-primary" id="yesClear">${ICON.trash} امسح الألوان</button><button class="btn btn-secondary" data-close>لا، ارجع</button></div>`);
   $("#yesClear").onclick = () => {
+    S.undo.push({ all: { ...G.fills } }); updUndo();
     G.fills = {}; G.anim = {}; G.col.fill(255); compose(0, 0, G.W - 1, G.H - 1); G.g.putImageData(G.img, 0, 0);
-    S.undo = []; updUndo(); persist(); closeModal(); toast("صفحة جديدة نظيفة!");
+    persist(); closeModal(); toast("صفحة جديدة نظيفة!");
   };
 };
 
@@ -689,6 +766,7 @@ $("#saveBtn").innerHTML = ICON.save + " حفظ";
 $("#doneBtn").innerHTML = ICON.star + " خلّصت!";
 
 syncSound(); renderPalette(); renderGallery();
+syncCur(); big.get(NS + "mine").then((v) => { if (v) { MINE_URL = v; if (!G) renderGallery(); } });
 }
 </script>
 </body>

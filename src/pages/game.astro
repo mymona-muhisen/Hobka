@@ -42,7 +42,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
           <div id="game" hidden>
             <div class="bar">
               <div class="prog"><b id="turnLbl"></b><div class="track"><i id="trk"></i></div></div>
-              <button class="b ghost" id="stop" type="button">إنهاء اللعبة</button>
+              <span class="row"><button class="b ghost fsx" id="fsx" type="button">تصغير الشاشة</button><button class="b ghost" id="stop" type="button">إنهاء اللعبة</button></span>
             </div>
             <div class="players" id="pls"></div>
             <div class="who"><h2 id="whoName"></h2><p id="whoSub"></p></div>
@@ -64,6 +64,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
             <div class="row center">
               <button class="b pri" id="again" type="button">لعبة جديدة بنفس الأسماء</button>
               <button class="b ghost" id="restart" type="button">تغيير اللاعبين</button>
+              <button class="b ghost fsx" id="fsx2" type="button">تصغير الشاشة</button>
             </div>
           </div>
         </>
@@ -90,7 +91,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
     const shuffle = <T,>(a: T[]) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    const mark = (style: string, back = false) => (style === 'maroon' ? 'pink' : back && style === 'rose' ? 'two' : 'maroon');
+    const mark = (style: string) => (style === 'maroon' ? 'pink' : 'maroon');
 
     let names = ['سارة', 'يوسف', 'لين', 'كريم'].slice(0, Math.max(D.minPlayers, Math.min(4, D.maxPlayers)));
     while (names.length < D.minPlayers) names.push('');
@@ -118,6 +119,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
     // ── game
     function show(id: string) {
       for (const s of ['setup', 'game', 'end']) $(s).hidden = s !== id;
+      if (document.body.classList.contains('gm-fs')) { area.scrollTop = 0; return; }
       $(id).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
     }
     function newGame() {
@@ -163,7 +165,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
     });
 
     const cardHTML = (d: Drawn, face = d.sec.face, extraCls = '') =>
-      `<div class="gcard ${esc(d.sec.style)} ${extraCls}"><div class="f"><div class="kind">${esc(face)}</div>${d.card.title ? `<div class="fam">${esc(d.card.title)}</div>` : ''}<div class="txt">${esc(d.card.text)}</div><img class="wm" src="/game/${mark(d.sec.style)}.png" alt=""><span class="no">${d.n}</span></div><div class="bk"><img src="/game/${mark(d.sec.style, true)}.png" alt="ظهر البطاقة: شعار حبكتك"></div></div>`;
+      `<div class="gcard ${esc(d.sec.style)} ${extraCls}"><div class="f"><div class="kind">${esc(face)}</div>${d.card.title ? `<div class="fam">${esc(d.card.title)}</div>` : ''}<div class="txt">${esc(d.card.text)}</div><img class="wm" src="/game/${mark(d.sec.style)}.png" alt=""><span class="no">${d.n}</span></div><div class="bk" role="img" aria-label="ظهر البطاقة: شعار حبكتك"></div></div>`;
 
     function renderPlay() {
       stopTimer();
@@ -242,10 +244,40 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
       if (D.shields > 0) rows.push([G.shieldsUsed, 'دروع استُخدمت']);
       $('stats').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${esc(l)}</span></div>`).join('');
     }
-    $('go').onclick = () => { readNames(); newGame(); };
+    // ── full screen while playing: the play area covers the page, and the browser goes full screen where it can
+    const area = document.querySelector<HTMLElement>('.gm .play')!;
+    type FsDoc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+    type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+    const fsDoc = document as FsDoc;
+    const fsOn = () => !!(fsDoc.fullscreenElement || fsDoc.webkitFullscreenElement);
+    let realFS = false;
+    function enterFS() {
+      document.body.classList.add('gm-fs');
+      const el = document.documentElement as FsEl;
+      const rq = el.requestFullscreen ? () => el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen ? () => el.webkitRequestFullscreen!() : null;
+      if (rq && !fsOn()) {
+        try { realFS = true; const r: unknown = rq(); if (r instanceof Promise) r.catch(() => { realFS = false; }); } catch { realFS = false; }
+      }
+      area.scrollTop = 0;
+    }
+    function exitFS() {
+      document.body.classList.remove('gm-fs');
+      if (fsOn()) {
+        try { const r: unknown = fsDoc.exitFullscreen ? fsDoc.exitFullscreen() : fsDoc.webkitExitFullscreen?.(); if (r instanceof Promise) r.catch(() => {}); } catch { /* ignore */ }
+      }
+      realFS = false;
+      area.scrollIntoView({ block: 'start' });
+    }
+    const onFsChange = () => { if (realFS && !fsOn()) { realFS = false; document.body.classList.remove('gm-fs'); } };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    $('fsx').onclick = exitFS;
+    $('fsx2').onclick = exitFS;
+
+    $('go').onclick = () => { readNames(); enterFS(); newGame(); };
     $('stop').onclick = () => endGame();
     $('again').onclick = () => newGame();
-    $('restart').onclick = () => { renderNames(); show('setup'); };
+    $('restart').onclick = () => { exitFS(); renderNames(); show('setup'); };
     renderNames();
   }
 </script>
@@ -313,7 +345,6 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
   .gm .gcard > .f, .gm .gcard > .bk { position: absolute; inset: 0; border-radius: 20px; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
   .gm .gcard > .f { padding: 18px 16px; display: flex; flex-direction: column; text-align: center; overflow: hidden; }
   .gm .gcard > .bk { transform: rotateY(180deg); display: grid; place-items: center; }
-  .gm .gcard > .bk img { width: 64%; }
   @keyframes gm-reveal { 0% { transform: rotateY(180deg) translateY(14px); opacity: 0; } 15% { transform: rotateY(180deg); opacity: 1; } 45% { transform: rotateY(180deg); } 100% { transform: rotateY(0); } }
   .gm .gcard .kind { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.3rem, 4.4vw, 1.8rem); line-height: 1.1; }
   .gm .gcard .fam { font-size: 0.8rem; font-weight: 800; margin-top: 4px; opacity: 0.8; }
@@ -325,6 +356,10 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
   .gm .gcard.maroon > * { background: var(--maroon); color: #fff; border: 3px solid #9b2a40; }
   .gm .gcard.white > *, .gm .gcard.x > * { background: #fff; color: var(--maroon); border: 3px dashed var(--maroon); }
   .gm .gcard.glow > .f { box-shadow: 0 0 0 4px #77142733; }
+  /* card backs: the printed design, one colour per section style */
+  .gm .gcard.cream > .bk, .gm .gcard.white > .bk { background: url(/game/back-cream.svg) center / 100% 100% no-repeat; border: 0; }
+  .gm .gcard.rose > .bk { background: url(/game/back-rose.svg) center / 100% 100% no-repeat; border: 0; }
+  .gm .gcard.maroon > .bk { background: url(/game/back-maroon.svg) center / 100% 100% no-repeat; border: 0; }
   .gm .pick { text-align: center; margin: 6px 0; }
   .gm .pick button { font: inherit; font-weight: 700; background: #fff; color: var(--color-ink); border: 2px solid var(--line); min-height: 44px; padding: 6px 14px; border-radius: 14px; cursor: pointer; }
   .gm .pick button.on { background: var(--maroon); color: #fff; border-color: var(--maroon); }
@@ -340,4 +375,42 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
   .gm .stat b { display: block; font-family: var(--font-display); font-size: 2.2rem; color: var(--maroon); line-height: 1; }
   .gm .stat span { font-size: 0.9rem; color: var(--soft); }
   @media (prefers-reduced-motion: reduce) { .gm .gcard { animation: none; } }
+
+  /* phones */
+  @media (max-width: 480px) {
+    .gm .ghead { padding: 1.75rem 0 1.5rem; }
+    .gm .box { padding: 1rem; border-radius: 18px; }
+    .gm h2 { font-size: 1.35rem; }
+    .gm .bar { gap: 10px; }
+    .gm .bar .b { padding: 8px 12px; min-height: 40px; font-size: 0.9rem; }
+    .gm .players { gap: 6px; margin: 12px 0 4px; }
+    .gm .pl { padding: 4px 10px; font-size: 0.85rem; }
+    .gm .who { margin: 12px 0 4px; }
+    .gm .decks { gap: 14px; margin: 16px 0; }
+    .gm .deck { width: calc(50% - 7px); padding: 12px; border-radius: 16px; }
+    .gm .deck small { font-size: 0.78rem; }
+    .gm .table { gap: 10px; margin: 14px 0 8px; }
+    .gm .gcard { width: calc(50% - 5px); }
+    .gm .gcard > .f, .gm .gcard > .bk { border-radius: 16px; }
+    .gm .gcard > .f { padding: 12px 10px 30px; }
+    .gm .gcard .kind { font-size: clamp(1.1rem, 5.4vw, 1.4rem); }
+    .gm .gcard .txt { font-size: clamp(0.8rem, 3.7vw, 1rem); line-height: 1.5; padding: 6px 0; }
+    .gm .gcard .wm { width: 24px; }
+    .gm .acts { gap: 8px; }
+    .gm .acts .b { flex: 1 1 100%; }
+    .gm .foot { font-size: 0.8rem; margin-top: 16px; }
+  }
+
+  /* full screen while playing */
+  .gm .fsx { display: none; }
+  body.gm-fs { overflow: hidden; }
+  body.gm-fs .gm .play { position: fixed; inset: 0; z-index: 60; margin: 0; max-width: none; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--color-paper, #fff8f2);
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  body.gm-fs .gm #game:not([hidden]), body.gm-fs .gm #end:not([hidden]) { min-height: 100%; display: flex; flex-direction: column; justify-content: center; max-width: 1100px; margin-inline: auto; }
+  body.gm-fs .gm .fsx { display: inline-flex; }
+  @media (max-height: 520px) and (orientation: landscape) {
+    body.gm-fs .gm .gcard { width: min(30%, 190px); }
+    body.gm-fs .gm .deck { width: min(30%, 170px); }
+    body.gm-fs .gm .who h2 { font-size: 1.6rem; }
+  }
 </style>

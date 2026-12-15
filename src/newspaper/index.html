@@ -621,7 +621,26 @@ const save = () => { if (!LS.set(KEY(), S)) say("ذاكرة المتصفح مم�
 const nm = () => S.name || CFG.name;
 const gx = (boy, girl) => S.gender === "girl" ? girl : boy;
 // {ولد|بنت}: the word before the bar is for a boy, the one after it for a girl
-const T = s => String(s == null ? "" : s).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, b, g) => gx(b, g)).split("{name}").join(nm());
+// كلمة بتتغيّر بين الولد والبنت: {طبيب|طبيبة}، أو متل ما بتنكتب عادةً: الطبيب/ة، ساعد/ي، يصبح/تصبح، رقبته/ها
+const ARL = "\u0621-\u0652\u0670-\u06D3";
+const DIAC = /[\u064B-\u0652\u0670]+$/;
+const SLASH = new RegExp("([" + ARL + "]+)\\s*/\\s*([" + ARL + "]+)", "g");
+function girlOf(a, b) {
+  const bare = b.replace(/[\u064B-\u0652\u0670]/g, "");
+  if (bare.length > 2) return b;                       // كلمة كاملة: يصبح/تصبح
+  if (!bare) return a.replace(DIAC, "") + b;           // حركة بس: أنتَ/ِ
+  if (bare[0] === "\u0647" && /\u0647[\u064B-\u0652]*$/.test(a)) return a.replace(/\u0647[\u064B-\u0652]*$/, "") + b; // رقبته/ها
+  if (bare === "\u0629") {                              // الطبيب/ة، طبيباً/ة
+    if (/\u0627\u064B$|\u064B\u0627$/.test(a)) return a.replace(/(\u0627\u064B|\u064B\u0627)$/, "") + "\u0629\u064B";
+    const m = a.match(DIAC); return m ? a.slice(0, -m[0].length) + b + m[0] : a + b;
+  }
+  if (bare === "\u062A" && /\u0649[\u064B-\u0652]*$/.test(a)) return a.replace(/\u0649[\u064B-\u0652]*$/, "") + b; // أصغى/ت
+  return a + b;                                        // ساعد/ي، كان/ت
+}
+const T = s => String(s == null ? "" : s)
+  .replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, b, g) => gx(b, g))
+  .replace(SLASH, (_, a, b) => gx(a, girlOf(a, b)))
+  .split("{name}").join(nm());
 const t = s => esc(T(s));
 const getPh = id => LS.raw(PK(id));
 const setPh = (id, data) => { if (LS.set(PK(id), data)) return true; say("ما في مكان للصورة بذاكرة المتصفح، جرّب صورة تانية أو امسح صورة قديمة"); return false; };

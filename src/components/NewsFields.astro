@@ -19,7 +19,7 @@ const { story, prefix = 'nf' } = Astro.props;
       </select>
     </div>
   </div>
-  <p class="muted small">{'{name}'} مكان اسم الطفل، و{'{طبيب|طبيبة}'} لكل كلمة بتتغيّر: قبل الخط للولد، وبعده للبنت.</p>
+  <p class="muted small">{'{name}'} مكان اسم الطفل، و{'{طبيب|طبيبة}'} أو الطبيب/ة، ساعد/ي، يصبح/تصبح لكل كلمة بتتغيّر بين الولد والبنت.</p>
   {NEWS_FIELDS.map((f) => {
     const id = `${prefix}-${f.key}`;
     const v = story[f.key];

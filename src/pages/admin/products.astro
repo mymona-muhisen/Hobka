@@ -2,7 +2,7 @@
 import Admin from '../../layouts/Admin.astro';
 import { sameOrigin } from '../../lib/auth';
 import { loadCatalog, saveProduct, deleteProduct } from '../../lib/catalog';
-import { money, productImage } from '../../lib/pricing';
+import { money, productImage, addonPriceOf } from '../../lib/pricing';
 import { env } from '../../lib/db';
 import { sanitizeImage } from '../../lib/image';
 import { DIGITAL_BOX, COLOR_BOX, NEWS_BOX, type Box, type Item } from '../../config/catalog';
@@ -198,7 +198,7 @@ const statusLabel = { available: 'متاح', soon: 'قريباً', hidden: 'مخ
       <summary>
         {productImage('item', it) ? <img class="thumb" src={productImage('item', it)!} alt="" /> : <span class="thumb none" aria-hidden="true"></span>}
         <strong>{it.name.ar}</strong>
-        <span class="muted">{it.addonPrice === null ? 'داخل الصناديق فقط' : `${money(it.addonPrice)} كإضافة`} · تكلفة {money(it.cost ?? 0)}</span>
+        <span class="muted">{it.addonPrice !== null ? `${money(it.addonPrice)} كإضافة` : addonPriceOf(cat, it.id) !== null ? `${money(addonPriceOf(cat, it.id)!)} كإضافة (سعر صندوقه)` : 'داخل الصناديق فقط'} · تكلفة {money(it.cost ?? 0)}</span>
         {it.status !== 'available' && <span class="st st-cancelled">{statusLabel[it.status]}</span>}
         {it.standalone && <span class="st">يُباع منفرداً</span>}
       </summary>

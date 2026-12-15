@@ -5,7 +5,7 @@ import { fill, path } from '../i18n/ui';
 import { maxPhotos, photoRetentionDays, ages, storyLanguages, artStyles, stylesEnabled, shippingOnDelivery, DIGITAL_BOX, COLOR_BOX, NEWS_BOX, digitalBook, coloringBook, newspaperDigital, isDigitalBox, type Lang } from '../config/catalog';
 import type { SaleCatalog, SaleBox, SaleItem } from '../lib/occasion';
 import { siteImg } from '../lib/siteImages';
-import { money, publicCatalog, productImage } from '../lib/pricing';
+import { money, publicCatalog, productImage, addonPriceOf } from '../lib/pricing';
 import { getSettings, activeGovernorates, activeValues } from '../lib/settings';
 
 interface Props { lang: Lang; catalog: SaleCatalog }
@@ -27,6 +27,11 @@ const days = photoRetentionDays;
 const addonItems = Object.values(items).filter((i) => i.status === 'available' && i.addonPrice !== null).sort((a, b) => a.sort - b.sort);
 // products sold on their own (no story): chosen right in step 1 under «منتجات منفردة»
 const onlyItems = addonItems.filter((i) => i.standalone);
+// step «إضافات» lists every product in the shop: the ones inside the chosen box show as included,
+// the ones coming soon show greyed out, and digital products sell at the price of their own box.
+const allItems = (Object.values(items) as SaleItem[]).filter((i) => i.status !== 'hidden').sort((a, b) => a.sort - b.sort);
+const addonPrice = (it: SaleItem) => addonPriceOf(catalog as never, it.id);
+const addonWas = (it: SaleItem) => it.wasAddon ?? (it.addonPrice === null ? (boxes.find((b) => isDigitalBox(b.id) && b.includes.length === 1 && b.includes[0] === it.id)?.was ?? null) : null);
 const showSwitch = digitalBoxes.length > 0 || onlyItems.length > 0;
 const ageList = Array.from({ length: ages.max - ages.min + 1 }, (_, i) => ages.min + i);
 const privacyHref = path(lang, '/privacy');
@@ -251,15 +256,16 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
       <section class="step" data-step="addons" hidden>
         <h2 id="addons-title" data-box={t.addonsTitle} data-only={t.addonsOnlyTitle}>{t.addonsTitle}</h2>
         <div class="choice-list">
-          {addonItems.map((it) => (
-            <label class="choice addon" data-addon={it.id} data-standalone={String(it.standalone)}>
+          {allItems.map((it) => (
+            <label class="choice addon" data-addon={it.id} data-standalone={String(it.standalone)} data-soon={String(it.status === 'soon')}>
               <input type="checkbox" name="addons" value={it.id} />
               <span class="choice-body">
                 <span class="addon-row">
                   {productImage('item', it) && <img class="a-img" src={productImage('item', it)!} alt="" loading="lazy" width="72" height="72" />}
                   <span class="addon-text">
-                    <span class="choice-top"><strong>{it.name[lang]}</strong><span class="choice-price">{it.wasAddon && <s class="was">{money(it.wasAddon, lang)}</s>}<span>+{money(it.addonPrice ?? 0, lang)}</span></span></span>
+                    <span class="choice-top"><strong>{it.name[lang]}</strong>{addonPrice(it) !== null && <span class="choice-price">{addonWas(it) && <s class="was">{money(addonWas(it)!, lang)}</s>}<span>+{money(addonPrice(it)!, lang)}</span></span>}</span>
                     <span class="muted small">{it.desc[lang]}</span>
+                    <span class="addon-tag" hidden></span>
                   </span>
                 </span>
               </span>
@@ -591,12 +597,23 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
   function prepareAddons() {
     const box = isOnly() ? null : (radio('box') as never);
     const ok = new Set(allowedAddons(CAT, isOnly() ? 'addons' : 'box', box));
+    const inBox = new Set(isOnly() ? [] : CAT.boxes.find((b) => b.id === box)?.includes ?? []);
     let visible = 0;
+    // every product stays listed: the ones that can be added are ticked freely,
+    // the rest are greyed out with the reason (already in the box, or coming soon)
     form.querySelectorAll<HTMLElement>('.addon').forEach((el) => {
-      const show = ok.has(el.dataset.addon as ItemId);
-      el.hidden = !show;
-      if (!show) (el.querySelector('input') as HTMLInputElement).checked = false;
-      if (show) visible++;
+      const id = el.dataset.addon as ItemId;
+      const can = ok.has(id);
+      const input = el.querySelector('input') as HTMLInputElement;
+      const tag = el.querySelector('.addon-tag') as HTMLElement;
+      el.hidden = isOnly() ? !can : false;
+      input.disabled = !can;
+      if (!can) input.checked = false;
+      el.classList.toggle('in-box', inBox.has(id));
+      el.classList.toggle('off', !can);
+      tag.textContent = can ? '' : inBox.has(id) ? str('addonInBox') : el.dataset.soon === 'true' ? str('addonSoon') : str('addonBoxOnly');
+      tag.hidden = can;
+      if (can) visible++;
     });
     $('#addons-none').hidden = visible > 0;
     const title = $('#addons-title');
@@ -864,6 +881,11 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
   .addon-row { display: flex; gap: var(--space-3); align-items: flex-start; }
   .addon-text { display: flex; flex-direction: column; gap: var(--space-1); flex: 1; min-width: 0; }
   .a-img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; }
+  .addon-tag { align-self: flex-start; font-size: .8rem; font-weight: 700; color: var(--color-muted); background: var(--color-border); border-radius: 999px; padding: 2px 10px; }
+  .choice.off { cursor: default; }
+  .choice.off .choice-body { opacity: .6; }
+  .choice.in-box .choice-body { opacity: .85; }
+  .choice.in-box .addon-tag { color: var(--color-brand-dark); background: var(--color-rose-soft); }
 
   .seg { display: flex; gap: var(--space-2); flex-wrap: wrap; }
   .seg label { margin: 0; font-weight: 500; }

@@ -2,7 +2,7 @@
 import Icon from './Icon.astro';
 import heart from '../assets/heart.svg?raw';
 import { ui, path, fill } from '../i18n/ui';
-import { contact, photoRetentionDays, shippingOnDelivery, DIGITAL_BOX, COLOR_BOX, digitalBook, coloringBook, isDigitalBox, type Lang } from '../config/catalog';
+import { contact, photoRetentionDays, shippingOnDelivery, DIGITAL_BOX, COLOR_BOX, NEWS_BOX, digitalBook, coloringBook, newspaperDigital, isDigitalBox, type Lang } from '../config/catalog';
 import { offLabel, type SaleCatalog, type SaleBox, type SaleItem } from '../lib/occasion';
 import { siteImg } from '../lib/siteImages';
 import { money, activeBoxes, productImage } from '../lib/pricing';
@@ -17,6 +17,8 @@ const boxes = allBoxes.filter((b) => !isDigitalBox(b.id));
 const digital = allBoxes.find((b) => b.id === DIGITAL_BOX);
 const colorBox = allBoxes.find((b) => b.id === COLOR_BOX);
 const colorImg = colorBox ? productImage('box', colorBox) : null; // the product photo from /admin/products, else a Habbouk coloring page
+const newsBox = allBoxes.find((b) => b.id === NEWS_BOX);
+const newsImg = newsBox ? productImage('box', newsBox) : null; // the product photo from /admin/products, else Habbouk in his castle
 const t = ui[lang];
 const settings = await getSettings(Astro.locals);
 const { timing } = settings;
@@ -41,7 +43,7 @@ const wasLabel = lang === 'ar' ? 'بدلاً من' : 'instead of';
 // While it is closed to visitors the button leads to its sample cards instead of the game.
 const game = publicGame(await loadGame());
 const gameReady = game.sections.some((s) => s.mode === 'pick');
-const hasDigital = !!(digital || colorBox || gameReady);
+const hasDigital = !!(digital || colorBox || newsBox || gameReady);
 const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalone && i.status === 'available' && i.addonPrice !== null).sort((a, b) => a.sort - b.sort);
 ---
 <!-- Hero -->
@@ -180,6 +182,27 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
             <a class="btn btn-secondary" href={`${orderHref}?box=${COLOR_BOX}`}>{t.coloring.order}</a>
           </div>
           <p class="dg-note muted">{t.coloring.note}</p>
+        </div>
+      </div>
+    )}
+
+    {newsBox && (
+      <div class="digital news-card" id="newspaper">
+        <div class="dg-media" aria-hidden="true">
+          <div class="dg-phone">
+            <img src={newsImg ?? '/newspaper/img/prince-castle.webp'} alt="" loading="lazy" width="480" height="480" />
+          </div>
+        </div>
+        <div class="dg-body">
+          <span class="badge dg-badge">{t.digital.badge}</span>
+          <h3>{newsBox.name[lang]}</h3>
+          <p>{t.newspaper.text}</p>
+          <p class="price dg-price">{newsBox.was && <s class="was"><span class="sr-only">{wasLabel} </span>{money(newsBox.was, lang)}</s>}<span>{money(newsBox.price, lang)}</span><small>{t.digital.price}</small></p>
+          <div class="actions dg-actions">
+            <a class="btn btn-primary" href={newspaperDigital.demoUrl} target="_blank" rel="noopener"><Icon name="book" />{t.newspaper.demo}</a>
+            <a class="btn btn-secondary" href={`${orderHref}?box=${NEWS_BOX}`}>{t.newspaper.order}</a>
+          </div>
+          <p class="dg-note muted">{t.newspaper.note}</p>
         </div>
       </div>
     )}
@@ -404,6 +427,7 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
   .dg-note { font-size: 0.92rem; margin: var(--space-3) 0 0; }
   .coloring-card { background: linear-gradient(135deg, var(--color-white), var(--color-rose-soft)); }
   .cl-page { background: #fff; }
+  .news-card { background: linear-gradient(135deg, #fff8f2, var(--color-rose-soft)); }
   .cl-page img { object-fit: contain; }
   @media (max-width: 760px) { .digital { grid-template-columns: 1fr; } .dg-phone { width: min(70%, 240px); } }
   .standalone { margin-top: var(--space-12); background: var(--color-sage); border-radius: var(--radius-xl); padding: var(--space-8); }

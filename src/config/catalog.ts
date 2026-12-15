@@ -104,11 +104,17 @@ export const digitalBook = {
  */
 export const COLOR_BOX = 'coloring';
 export const coloringBook = { demoUrl: '/coloring/' };
+/**
+ * جريدة حبّوك التفاعلية: منتج رقمي ثالث. لا شحن ولا قصة ولا صورة: يجهّز الأدمن جريدة الطفل من صفحة الطلب
+ * (نصوص القصة من /admin/newspaper، والاسم من الطلب)، وتصل رابطاً خاصاً على واتساب. زر «جرّب مثالاً» يفتح /newspaper/.
+ */
+export const NEWS_BOX = 'news';
+export const newspaperDigital = { demoUrl: '/newspaper/' };
 /** كل المنتجات الرقمية (لا شحن ولا عنوان ولا إضافات) */
-export const DIGITAL_BOXES: readonly string[] = [DIGITAL_BOX, COLOR_BOX];
+export const DIGITAL_BOXES: readonly string[] = [DIGITAL_BOX, COLOR_BOX, NEWS_BOX];
 export const isDigitalBox = (id: string | null | undefined) => !!id && DIGITAL_BOXES.includes(id);
 /** منتجات أُضيفت بعد أول تشغيل: تُنسخ إلى قاعدة البيانات مرة واحدة إن لم تكن موجودة (ولو محذوفة) */
-export const laterDefaults = { items: ['ibook', 'coloring'], boxes: [DIGITAL_BOX, COLOR_BOX] };
+export const laterDefaults = { items: ['ibook', 'coloring', 'inews'], boxes: [DIGITAL_BOX, COLOR_BOX, NEWS_BOX] };
 
 export const defaultItems: Record<ItemId, Item> = {
   story: {
@@ -210,6 +216,17 @@ export const defaultItems: Record<ItemId, Item> = {
     addonPrice: null,
     standalone: false,
   },
+  inews: {
+    id: 'inews',
+    cost: 0,
+    sort: 11,
+    name: { ar: 'جريدة حبّوك التفاعلية', en: "Habbouk's interactive newspaper" },
+    desc: { ar: 'جريدة نشاطات باسم طفلك تتقلّب صفحاتها على الهاتف: متاهة وكلمات ضائعة وفروق وألغاز، ويرفع فيها صوره ويرسم بإصبعه.', en: 'An activity newspaper with your child’s name, flipped on a phone: a maze, hidden words, spot the difference and puzzles, with their own photos and finger drawings.' },
+    personalized: true,
+    status: 'available',
+    addonPrice: null,
+    standalone: false,
+  },
   newspaper: {
     id: 'newspaper',
     cost: 0, // PLACEHOLDER
@@ -274,6 +291,16 @@ export const defaultBoxes: Box[] = [
     includes: ['coloring'],
     status: 'available',
     sort: 5,
+  },
+  {
+    id: NEWS_BOX,
+    name: { ar: 'جريدة حبّوك التفاعلية', en: "Habbouk's interactive newspaper" },
+    tagline: { ar: 'جريدة نشاطات باسم طفلك، تصلك رابطاً على واتساب بلا شحن', en: 'An activity newspaper with your child’s name, sent as a link on WhatsApp, no shipping' },
+    price: 3,
+    cost: 0,
+    includes: ['inews'],
+    status: 'available',
+    sort: 6,
   },
 ];
 

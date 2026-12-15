@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF8F2">
+<title>جريدة حبّوك التفاعلية</title>
+<style>
+@font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Baloo Bhaijaan 2"; src: url("fonts/Baloo-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Baloo Bhaijaan 2"; src: url("fonts/Baloo-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Baloo Bhaijaan 2"; src: url("fonts/Baloo-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Baloo Bhaijaan 2"; src: url("fonts/Baloo-ExtraBold.ttf") format("truetype"); font-weight: 800; font-display: swap; }
+
+
+/* Hobka tokens, as on stories.hobka.workers.dev */
+:root {
+  --brand: #771427; --brand-dark: #4E0D1C; --rose: #F3CAD6; --rose-soft: #FBE9EE; --pink: #FBD1DB;
+  --paper: #FFF8F2; --sheet: #FFFCF7; --white: #fff; --ink: #2D2024; --muted: #6F5D63; --apricot: #F2B577;
+  --border: #E7D9D7; --success: #24734A; --gold: #E5A93B;
+  --font-body: "Tajawal", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Baloo Bhaijaan 2", "Tajawal", system-ui, sans-serif;
+  --r-md: 1rem; --r-lg: 1.5rem; --r-xl: 2rem;
+  --shadow-card: 0 8px 28px #2d202414; --shadow-lift: 0 14px 40px #4e0d1c24;
+  --pw: 500px; --ph: 600px; --fs: 19px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: var(--font-body);
+  font-weight: 500; overflow: hidden; overscroll-behavior: none; }
+body { background: radial-gradient(ellipse at 50% 40%, #fff 0, var(--paper) 55%, #F7E9E4 100%); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+[tabindex="-1"]:focus { outline: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+img { -webkit-user-drag: none; user-select: none; }
+
+/* ---------- frame ---------- */
+.app { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr;
+  padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+.top { display: flex; align-items: center; gap: 10px; height: 50px; }
+.top .logo { height: 24px; flex: none; }
+.progress { flex: 1; display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; align-items: center; max-width: 520px; margin-inline: auto; }
+.progress li { position: relative; flex: 1; height: 7px; border-radius: 99px; background: var(--rose); transition: background .3s; }
+.progress li.done { background: var(--brand); }
+.progress li.cur { background: var(--brand); box-shadow: 0 0 0 3px var(--rose-soft); }
+.progress li.star::after { content: "★"; position: absolute; top: -14px; inset-inline-start: 50%; transform: translateX(50%);
+  font-size: 11px; color: var(--gold); line-height: 1; }
+.round { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--border); background: var(--white);
+  display: grid; place-items: center; flex: none; color: var(--brand-dark); padding: 0; }
+.round svg { width: 22px; height: 22px; }
+.round[disabled] { opacity: .35; cursor: default; }
+.top .nav { display: none; } .reading .top .nav { display: grid; }
+.sound-pop { position: absolute; top: 56px; inset-inline-end: 10px; z-index: 90; background: var(--white); border-radius: var(--r-md);
+  box-shadow: var(--shadow-lift); padding: 14px 16px; display: none; flex-direction: column; gap: 10px; min-width: 220px; }
+.sound-pop.open { display: flex; }
+.sound-pop label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; color: var(--brand-dark); }
+.sound-pop input[type=range] { width: 100%; accent-color: var(--brand); }
+.switch { appearance: none; width: 46px; height: 26px; border-radius: 99px; background: #D9CBCD; position: relative; cursor: pointer; transition: background .2s; }
+.switch::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: inset-inline-start .2s; }
+.switch:checked { background: var(--brand); } .switch:checked::after { inset-inline-start: 23px; }
+.stage { position: relative; min-height: 0; }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 24px;
+  border-radius: 999px; border: 2px solid transparent; font-weight: 700; font-size: 1.02rem; white-space: nowrap;
+  transition: background-color .2s, color .2s, border-color .2s, transform .15s, box-shadow .15s; }
+.btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 0 var(--brand-dark); }
+.btn-primary:hover { background: var(--brand-dark); }
+.btn-primary:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--brand-dark); }
+.btn-secondary { background: transparent; color: var(--brand-dark); border-color: var(--brand); }
+.btn-secondary:hover { background: var(--rose-soft); }
+.btn svg { width: 20px; height: 20px; flex: none; }
+.btn.small { min-height: 42px; padding: 0 16px; font-size: .95rem; }
+
+/* ---------- welcome (before the book) ---------- */
+.welcome { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; z-index: 5; transition: opacity .4s; }
+.welcome::before { content: ""; position: absolute; width: min(115vmin, 900px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--pink) 0, var(--rose-soft) 55%, transparent 70%); top: 50%; left: 50%; transform: translate(-50%, -52%); }
+.welcome .inner { position: relative; display: grid; gap: clamp(10px, 2.5vmin, 22px); justify-items: center; width: min(100%, 980px); }
+.welcome.land .inner { grid-template-columns: auto 1fr; align-items: center; justify-items: start; }
+.welcome .hero-hab { height: min(46vh, 420px); filter: drop-shadow(0 18px 24px #4e0d1c22); animation: float 5s ease-in-out infinite; }
+.welcome.port .hero-hab { height: min(32vh, 290px); }
+@keyframes float { 50% { transform: translateY(-8px); } }
+.say { position: relative; background: var(--white); border-radius: var(--r-xl); padding: clamp(16px, 3vmin, 30px); box-shadow: var(--shadow-lift); width: min(100%, 520px); }
+.welcome.land .say::before { content: ""; position: absolute; top: 46px; right: -12px; width: 26px; height: 26px; background: var(--white); transform: rotate(45deg); border-radius: 4px; }
+.welcome.port .say::before { content: ""; position: absolute; top: -12px; left: 50%; width: 26px; height: 26px; background: var(--white); transform: translateX(-50%) rotate(45deg); border-radius: 4px; }
+.say h1 { margin: 0 0 6px; font-family: var(--font-display); color: var(--brand); font-size: clamp(1.7rem, 4.6vmin, 2.6rem); line-height: 1.25; }
+.say p { margin: 0 0 16px; color: var(--muted); line-height: 1.75; font-size: clamp(1rem, 2.4vmin, 1.15rem); }
+.name-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.name-row input { flex: 1 1 180px; min-width: 0; height: 54px; border-radius: 999px; border: 2px solid var(--border); background: var(--paper);
+  padding: 0 22px; font-size: 1.2rem; font-weight: 700; color: var(--brand-dark); }
+.name-row input::placeholder { color: #B8A5AA; font-weight: 500; }
+.name-row input:focus { outline: none; border-color: var(--brand); background: var(--white); }
+.say .bigtip { margin: 22px 0 0; font-size: .85em; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+@media (min-width: 900px) and (min-height: 560px) { .bigtip { display: none; } }
+.resume { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+.who { display: flex; gap: 8px; margin: 0 0 12px; }
+.who button { flex: 1; height: 46px; border-radius: 999px; border: 2px solid var(--border); background: var(--paper); font: inherit; font-weight: 700; font-size: 1.05rem; color: var(--brand-dark); cursor: pointer; }
+.who button[aria-pressed=true] { border-color: var(--brand); background: var(--rose-soft); color: var(--brand); box-shadow: 0 0 0 3px #77142722; }
+.resume .sure { background: var(--rose-soft); border-color: #D8456B; color: #A3203F; }
+.hidden { opacity: 0; pointer-events: none; visibility: hidden; }
+
+/* ---------- the book ---------- */
+.desk { position: absolute; inset: 0; transition: opacity .4s; }
+.book { position: absolute; width: calc(var(--pw) * 2); height: var(--ph); touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: transform .85s cubic-bezier(.45,.05,.3,1); }
+.book.single { width: var(--pw); }
+.book.closed { transform: translateX(calc(var(--pw) * .5)); }
+.board { position: absolute; top: -10px; bottom: -10px; border-radius: 12px; transition: opacity .5s;
+  background: linear-gradient(160deg, #8C1C33, var(--brand) 45%, var(--brand-dark)); box-shadow: 0 26px 50px -12px #4e0d1c66, 0 6px 14px #4e0d1c33; }
+.board.l { left: -13px; width: calc(var(--pw) + 13px); border-radius: 12px 0 0 12px; }
+.board.r { left: var(--pw); width: calc(var(--pw) + 13px); border-radius: 0 12px 12px 0; }
+.book.single .board.l { width: calc(var(--pw) + 26px); border-radius: 12px; }
+.book.single .board.r, .book.closed .board.r { opacity: 0; }
+.book.closed .board.l { border-radius: 12px; }
+/* stacked paper at the outer edges */
+.edge { position: absolute; top: 4px; bottom: 4px; width: 8px; border-radius: 3px;
+  background: repeating-linear-gradient(to right, #E9DFD2 0 1px, #FFFBF4 1px 2.4px); box-shadow: 0 0 0 1px #0000000d; }
+.edge.l { left: -7px; } .edge.r { left: calc(var(--pw) * 2 - 1px); }
+.book.single .edge.r, .book.closed .edge.r { display: none; }
+.slot { position: absolute; top: 0; width: var(--pw); height: var(--ph); }
+.slot.l { left: 0; } .slot.r { left: var(--pw); }
+.book.single .slot.r { display: none; }
+
+.page { position: absolute; left: 0; top: 0; width: var(--pw); height: var(--ph); overflow: hidden; background: var(--sheet);
+  background-image: radial-gradient(ellipse at 50% 40%, #fffefa 0, #fffaf2 70%, #fbf2e6 100%); container-type: size; }
+/* the fold of the paper at the spine, drawn over everything on the page */
+.page::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.page.side-r::after { background: linear-gradient(to right, #4e0d1c38 0, #4e0d1c14 2.5%, #4e0d1c05 7%, transparent 12%),
+  linear-gradient(to left, #0000000f, transparent 2.5%); }
+.page.side-l::after, .page.side-s::after { background: linear-gradient(to left, #4e0d1c38 0, #4e0d1c14 2.5%, #4e0d1c05 7%, transparent 12%),
+  linear-gradient(to right, #0000000f, transparent 2.5%); }
+.page.paper-back { background: #FBF4EA; }
+
+/* flip layer */
+.fx { position: absolute; top: 0; width: var(--pw); height: var(--ph); pointer-events: none; z-index: 30; }
+.fx .flap { position: absolute; inset: 0; filter: drop-shadow(0 0 10px #2d202430); }
+.fx .flap > .page { transform-origin: 0 0; will-change: transform, clip-path; }
+.fx .clip { position: absolute; inset: 0; overflow: hidden; }
+.bar { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.leaf { will-change: clip-path; }
+.peel { position: absolute; left: 0; bottom: 0; width: 54px; height: 54px; z-index: 25; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.peel.on { opacity: 1; animation: peel 2.6s ease-in-out infinite; }
+.peel::before { content: ""; position: absolute; inset: 0; clip-path: polygon(0 0, 100% 100%, 0 100%);
+  background: linear-gradient(45deg, #2d202422 0, #2d202408 40%, transparent 60%); }
+.peel::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; clip-path: polygon(0 0, 100% 100%, 0 100%);
+  background: linear-gradient(45deg, #EADCCB 0, #FFF9F1 46%, #F3E8DA 50%); transform-origin: 0 100%; transform: scale(.62);
+  filter: drop-shadow(2px -2px 3px #2d202433); }
+@keyframes peel { 0%, 70%, 100% { transform: none; } 80% { transform: scale(1.18); } 90% { transform: scale(1.04); } }
+
+.toast { position: absolute; left: 50%; bottom: 12px; transform: translate(-50%, 20px); z-index: 80; display: flex; align-items: center; gap: 10px;
+  background: var(--white); color: var(--brand-dark); font-weight: 700; padding: 8px 18px 8px 10px; border-radius: 999px; box-shadow: var(--shadow-lift);
+  opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: calc(100% - 20px); }
+.toast img { width: 38px; height: auto; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- page content ---------- */
+.pc { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .7em; font-size: var(--fs);
+  padding: calc(var(--fs) * 1.5) calc(var(--fs) * 1.4); }
+.side-r .pc { padding-left: calc(var(--fs) * 2); } .side-l .pc, .side-s .pc { padding-right: calc(var(--fs) * 2); }
+.story-text { margin: 0; font-size: 1em; line-height: 1.95; white-space: pre-line; color: var(--ink); text-wrap: pretty; }
+.story-text .lead { font-family: var(--font-display); color: var(--brand); font-weight: 700; font-size: 1.08em; }
+.folio { position: absolute; bottom: calc(var(--fs) * .55); font-size: calc(var(--fs) * .62); color: #B59A8F; font-weight: 700; z-index: 21; }
+.side-r .folio { right: calc(var(--fs) * 1.3); } .side-l .folio, .side-s .folio { left: calc(var(--fs) * 1.3); }
+.orn { color: var(--rose); letter-spacing: .4em; text-align: center; font-size: .9em; user-select: none; }
+
+/* full-bleed drawing with a see-through paper band for the words (book rule: semi-transparent text background) */
+.art-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.band { position: absolute; inset-inline: 4.5%; bottom: 4%; padding: .7em 1.1em; border-radius: 18px;
+  background: #fffaf3d9; -webkit-backdrop-filter: blur(5px) saturate(1.1); backdrop-filter: blur(5px) saturate(1.1);
+  box-shadow: 0 6px 22px #2d20241f; }
+.band.top { bottom: auto; top: 4%; }
+.k-art .title-band { position: absolute; inset-inline: 6%; top: 5%; text-align: center; padding: .5em .8em; border-radius: 16px;
+  background: #fffaf3d9; -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); font-family: var(--font-display);
+  color: var(--brand); font-weight: 800; font-size: 1.35em; line-height: 1.3; }
+/* framed drawing + words under it */
+.k-arttext .pc { gap: .9em; }
+.k-arttext figure { margin: 0; flex: 1 1 auto; min-height: 42%; border-radius: 16px; overflow: hidden; box-shadow: 0 6px 18px #2d20241f;
+  border: 5px solid #fff; transform: rotate(-.6deg); }
+.k-arttext figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.k-arttext .story-text { flex: none; }
+/* one drawing across both pages: it starts on the left page and fades into the paper of the right page */
+.spread-art { position: absolute; top: 0; height: 100%; width: 132%; }
+.spread-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.k-spreadL .spread-art { left: 0; }
+.k-spreadR .spread-art { left: -100%; -webkit-mask-image: linear-gradient(to right, #000 77%, transparent 99%); mask-image: linear-gradient(to right, #000 77%, transparent 99%); }
+.k-spreadR .pc { padding-left: 36%; justify-content: center; }
+
+/* Habbouk speaks on the page */
+.hab { display: flex; align-items: flex-end; gap: .55em; }
+.hab .face { width: 3.3em; height: auto; flex: none; transform-origin: 50% 90%; }
+.hab p { margin: 0; background: var(--rose-soft); color: var(--brand-dark); border-radius: 18px; border-end-end-radius: 5px;
+  padding: .55em .95em; font-weight: 700; line-height: 1.55; font-size: .98em; }
+.face.happy { animation: hop .7s ease; } .face.think { animation: tilt .7s ease; } .face.wow { animation: wow .6s ease; }
+@keyframes hop { 30% { transform: translateY(-10px) rotate(-4deg); } 60% { transform: translateY(0) rotate(3deg); } }
+@keyframes tilt { 30% { transform: rotate(-9deg); } 70% { transform: rotate(6deg); } }
+@keyframes wow { 40% { transform: scale(1.15); } }
+.feedback { margin: 0; min-height: 1.5em; font-weight: 700; line-height: 1.55; font-size: .92em; }
+.feedback.ok { color: var(--success); } .feedback.no { color: var(--brand); }
+.hint { margin: 0; color: var(--muted); font-size: .8em; text-align: center; }
+
+/* quiz cards */
+.cards { display: grid; gap: .55em; }
+.card { display: flex; align-items: center; gap: .7em; padding: .45em .7em; min-height: 2.9em; border-radius: 16px; border: 2px solid var(--border);
+  background: #fff; text-align: start; font-weight: 700; font-size: .98em; line-height: 1.4; transition: border-color .2s, background .2s, transform .15s; }
+.card .ico { width: 1.9em; height: 1.9em; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--rose-soft); font-size: 1.25em; }
+.card:hover:not([disabled]) { border-color: var(--rose); transform: translateY(-2px); }
+.card.right { border-color: var(--success); background: #EAF5EE; }
+.card.wrong { border-color: #E3A3AE; background: #FCEFF1; animation: shake .4s; }
+.card[disabled] { cursor: default; }
+@keyframes shake { 25% { transform: translateX(5px); } 75% { transform: translateX(-5px); } }
+
+/* picture choices: the child picks the drawing itself */
+.picks { flex: 1; min-height: 0; display: grid; gap: .8em; grid-template-rows: 1fr 1fr; }
+.wide .picks { grid-template-rows: 1fr; grid-template-columns: 1fr 1fr; }
+.pick { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: #fff;
+  box-shadow: 0 0 0 4px #fff, 0 8px 20px #2d202426; transform: rotate(var(--tilt, -.8deg)); transition: transform .2s, box-shadow .2s; }
+.pick:nth-child(2) { --tilt: .9deg; }
+.pick img { flex: 1; min-height: 0; width: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+.pick span { flex: none; padding: .45em .6em .55em; font-weight: 700; color: var(--brand-dark); font-size: .95em; line-height: 1.35; background: #fff; }
+.pick:hover { transform: rotate(0) scale(1.02); }
+.pick.chosen { box-shadow: 0 0 0 4px var(--brand), 0 10px 24px #4e0d1c40; transform: rotate(0); }
+.pick.chosen::after { content: "✓"; position: absolute; top: 10px; inset-inline-start: 10px; width: 1.8em; height: 1.8em; border-radius: 50%;
+  background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.pick.faded { opacity: .55; filter: saturate(.6); }
+.picks.one { grid-template-rows: 1fr; grid-template-columns: 1fr; }
+.k-askq .pc { justify-content: center; align-items: center; text-align: center; gap: 1em; }
+.k-askq .big-hab { height: 44%; width: auto; filter: drop-shadow(0 12px 18px #4e0d1c22); animation: float 5s ease-in-out infinite; }
+.k-askq .q { margin: 0; font-family: var(--font-display); color: var(--brand); font-weight: 800; font-size: 1.45em; line-height: 1.35; }
+.arrow-left { display: inline-block; animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateX(-6px); } }
+
+/* dressing booth: the coat goes on the young doctor */
+.dress { flex: 1; min-height: 0; display: flex; gap: .8em; align-items: stretch; justify-content: center; }
+.booth { position: relative; height: 100%; aspect-ratio: .75; max-width: 64%; flex: none; border-radius: 20px; overflow: hidden; background: linear-gradient(#FFF4EC, #FBE6DC); box-shadow: inset 0 0 0 3px #fff, 0 6px 18px #2d20241a; }
+.booth .fig { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; mix-blend-mode: multiply; }
+.booth .rod { position: absolute; left: 4%; right: 4%; height: 6px; border-radius: 3px; background: #C9A15A; top: calc(var(--head) - 8px); z-index: 3; }
+.curtain { position: absolute; top: var(--head); bottom: 0; width: 51%; z-index: 2; transition: transform .9s cubic-bezier(.5,.1,.2,1);
+  background: repeating-linear-gradient(90deg, #E8879F 0 6%, #F4A9BB 9%, #E8879F 13%), #F0A0B3; box-shadow: inset 0 -10px 18px #77142722; }
+.curtain.a { right: 0; border-radius: 0 0 0 10px; } .curtain.b { left: 0; border-radius: 0 0 10px 0; }
+.booth.open .curtain.a { transform: translateX(96%); } .booth.open .curtain.b { transform: translateX(-96%); }
+.booth.open .rod { opacity: 0; transition: opacity .4s .6s; }
+.booth .fig.before { mix-blend-mode: normal; z-index: 1; transition: opacity .9s ease .15s, filter .9s; }
+.booth.open .fig.before { opacity: 0; filter: brightness(1.6); }
+.hanger .done { font-family: var(--font-display); color: var(--brand); font-weight: 800; font-size: 1.1em; text-align: center; line-height: 1.4; }
+.booth.over { box-shadow: inset 0 0 0 4px var(--brand), 0 6px 18px #2d20241a; }
+.hanger { flex: 1; max-width: 11em; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4em; border-radius: 20px; background: #fff;
+  box-shadow: 0 6px 18px #2d20241a; padding: .6em; }
+.coat { width: 100%; max-width: 9em; aspect-ratio: .78; border: 0; background: none; padding: 0; touch-action: none; cursor: grab; filter: drop-shadow(0 8px 10px #2d202430);
+  animation: sway 3s ease-in-out infinite; transform-origin: 50% 0; }
+.coat svg { width: 100%; height: 100%; display: block; }
+.coat.dragging { animation: none; cursor: grabbing; position: fixed; z-index: 99; width: 7em; pointer-events: none; }
+.coat.gone { visibility: hidden; }
+@keyframes sway { 50% { transform: rotate(3deg); } }
+.hanger small { color: var(--muted); font-size: .78em; text-align: center; line-height: 1.4; }
+
+/* cast, dedication, transitions */
+.k-cast .pc { align-items: center; justify-content: center; text-align: center; }
+.k-cast h2, .k-mem h2 { margin: 0; font-family: var(--font-display); color: var(--brand); font-size: 1.55em; line-height: 1.3; }
+.people { display: grid; grid-template-columns: 1fr 1fr; gap: .8em 1em; width: 100%; }
+.wide .people { grid-template-columns: repeat(4, 1fr); }
+.person { margin: 0; display: grid; justify-items: center; gap: .3em; }
+.person img { width: min(100%, 7.2em); aspect-ratio: 1; object-fit: cover; object-position: center 12%; border-radius: 50%;
+  background: var(--rose-soft); border: 4px solid #fff; box-shadow: var(--shadow-card); }
+.person.hero img { box-shadow: 0 0 0 4px var(--brand), var(--shadow-card); }
+.person figcaption { font-weight: 700; color: var(--brand-dark); font-size: .9em; line-height: 1.3; }
+.person figcaption small { display: block; color: var(--muted); font-weight: 500; font-size: .85em; }
+.k-ded .pc, .k-trans .pc { align-items: center; justify-content: center; text-align: center; gap: 1em; }
+.k-ded .line, .k-trans .line { margin: 0; font-family: var(--font-display); color: var(--brand); font-weight: 700; font-size: 1.3em; line-height: 1.7; white-space: pre-line; }
+.k-ded img { width: 5em; } .k-trans img { height: 40%; animation: float 5s ease-in-out infinite; }
+.k-trans .sub { margin: 0; color: var(--muted); }
+
+/* cover */
+.k-cover .pc { padding: 0; }
+.k-cover h1 { position: absolute; inset-inline: 0; top: 0; margin: 0; padding: 7% 7% 12%; text-align: center; font-family: var(--font-display);
+  font-weight: 800; color: var(--brand); font-size: 2.05em; line-height: 1.2; text-shadow: 0 2px 0 #fff, 0 0 2px #fff, 0 0 22px #fff, 0 0 40px #fff8f2; }
+.k-cover .brand { position: absolute; bottom: 4.5%; right: 6%; height: 1.4em; opacity: .9; }
+.k-cover .open-hint { position: absolute; bottom: 4%; left: 6%; z-index: 22; display: flex; align-items: center; gap: .4em; font-weight: 700;
+  color: var(--brand-dark); background: #fffaf3e6; padding: .35em .9em .35em .6em; border-radius: 99px; font-size: .78em; white-space: nowrap; }
+.k-cover .open-hint svg { width: 1.3em; height: 1.3em; flex: none; animation: nudge 1.6s ease-in-out infinite; }
+
+/* challenge */
+.k-track .pc { justify-content: center; }
+.k-track .kicker { margin: 0; font-family: var(--font-display); color: var(--brand); font-weight: 800; font-size: 1.25em; line-height: 1.3; }
+.tracker { border-collapse: separate; border-spacing: .22em; margin-inline: auto; }
+.tracker th { font-size: .7em; color: var(--muted); font-weight: 700; padding: 0 2px; }
+.tracker th.habit { text-align: start; white-space: nowrap; color: var(--brand-dark); font-size: .78em; padding-inline-end: 4px; }
+.heart { width: clamp(1.4em, calc((100cqw - 3.4rem - 7.5em) / 7.4), 2.5em); /* 7 days + the habit name fit the page, even on a phone */ aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--border); background: #fff; display: grid; place-items: center; padding: 0; }
+.heart svg { width: 62%; height: 62%; fill: #E7D9D7; transition: fill .2s, transform .2s; }
+.heart.on { border-color: var(--pink); background: var(--rose-soft); }
+.heart.on svg { fill: #D8456B; transform: scale(1.1); }
+.tracker td.daystar { text-align: center; color: var(--gold); font-size: .8em; height: 1em; }
+.k-note .pc { justify-content: center; gap: 1.1em; }
+.k-note .note { margin: 0; color: var(--muted); line-height: 1.75; font-size: .9em; }
+
+/* ending */
+.k-mem .pc { justify-content: center; }
+.memories { list-style: none; margin: 0; padding: 0; display: grid; gap: .45em; }
+.memories li { display: flex; gap: .5em; align-items: flex-start; background: #fff; border-radius: 14px; padding: .4em .7em;
+  font-size: .86em; line-height: 1.55; box-shadow: 0 2px 8px #2d20240d; }
+.memories li::before { content: "★"; color: var(--gold); flex: none; line-height: 1.5; }
+.memories li.branch::before { content: "♥"; color: #D8456B; }
+.stats { color: var(--muted); font-size: .85em; margin: 0; }
+.k-fin .pc { align-items: center; justify-content: center; text-align: center; gap: 1em; }
+.k-fin img { height: 46%; animation: float 5s ease-in-out infinite; filter: drop-shadow(0 12px 18px #4e0d1c22); }
+.k-fin .btns { display: flex; flex-direction: column; gap: .7em; align-items: stretch; width: min(100%, 17em); }
+.k-fin .btns .btn { font-size: .85em; white-space: normal; text-align: center; min-height: 2.8em; }
+
+/* sparkles & motion */
+.spark { position: fixed; z-index: 95; pointer-events: none; width: 14px; height: 14px; background: var(--gold);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: spark 1s ease-out forwards; }
+.spark.pink { background: #E86A8D; } .spark.rose { background: var(--pink); }
+@keyframes spark { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.3); opacity: 0; } }
+.fade { animation: fadeIn .45s ease both; }
+@keyframes fadeIn { from { opacity: 0; } }
+.pulse { animation: pulse .9s ease 2; }
+@keyframes pulse { 50% { transform: scale(1.04); box-shadow: 0 0 0 6px var(--pink); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .spark { display: none; }
+}
+
+/* ---------- جريدة حبّوك: newspaper pages inside the book ---------- */
+:root { --leaf: #4F7A4A; --sage: #DCE7D8; --sky: #BFD8EA; --gold2: #D9A93C; }
+.welcome .hero-img { width: min(100%, 520px); max-height: min(44vh, 400px); object-fit: cover; object-position: 30% 40%; border-radius: 26px;
+  box-shadow: 0 18px 34px #4e0d1c26; border: 5px solid #fff; animation: float 6s ease-in-out infinite; }
+.welcome.land .hero-img { max-height: min(62vh, 460px); aspect-ratio: 1; }
+.welcome.port .hero-img { aspect-ratio: 16/10; }
+
+.np .pc { gap: .5em; padding-top: calc(var(--fs) * 1.1); padding-bottom: calc(var(--fs) * 1.6); }
+.run { display: flex; justify-content: space-between; align-items: baseline; gap: .5em; font-size: .62em; font-weight: 700; color: var(--muted);
+  border-bottom: 3px double var(--brand); padding-bottom: .25em; flex: none; }
+.run .nm { font-family: var(--font-display); color: var(--brand); font-size: 1.25em; font-weight: 800; }
+.ttl { margin: 0; font-family: var(--font-display); color: var(--brand); font-weight: 800; font-size: 1.28em; line-height: 1.25; flex: none; }
+.sub { margin: -.2em 0 0; color: var(--muted); font-size: .8em; line-height: 1.5; flex: none; }
+.grow1 { flex: 1; min-height: 0; position: relative; }
+.row { display: flex; gap: .45em; align-items: center; flex-wrap: wrap; justify-content: center; flex: none; }
+.np textarea, .np input[type=text], .np input[inputmode] { font: inherit; font-size: .9em; color: var(--ink); width: 100%; border: 2px solid var(--border);
+  border-radius: 14px; background: #fff; padding: .4em .7em; line-height: 1.6; resize: none; }
+.np textarea:focus, .np input:focus { outline: none; border-color: var(--brand); }
+.np textarea::placeholder { color: #BFAEB2; }
+.gh { min-height: 44px; padding: 0 .9em; border-radius: 999px; border: 2px solid var(--border); background: #fff; color: var(--brand-dark);
+  font-weight: 700; font-size: .8em; display: inline-flex; align-items: center; gap: .35em; }
+.gh.on { border-color: var(--brand); background: var(--rose-soft); }
+.say { /* Habbouk's line on a page */ }
+.np .hab { flex: none; } .np .hab .face { width: 2.6em; } .np .hab p { font-size: .84em; padding: .45em .8em; }
+
+/* cover */
+.k-cover.np .pc { padding: 0; }
+.nc-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 36% 60%; }
+.nc-mast { position: absolute; inset-inline: 5%; top: 4%; background: #fffaf3ee; border-radius: 18px; padding: .6em .9em .7em; text-align: center;
+  box-shadow: 0 8px 22px #4e0d1c22; border: 2px solid #fff; }
+.nc-mast img { height: 1.5em; }
+.nc-mast h1 { margin: .05em 0 0; font-family: var(--font-display); color: var(--brand); font-weight: 800; font-size: 2.1em; line-height: 1.1; position: static; padding: 0; text-shadow: none; }
+.nc-mast .is { margin: .2em 0 0; font-weight: 700; color: var(--brand-dark); font-size: .86em; }
+.nc-mast .mt { display: flex; justify-content: space-between; gap: .6em; margin-top: .45em; padding-top: .35em; border-top: 2px solid var(--rose); font-size: .7em; color: var(--muted); font-weight: 700; }
+
+/* front page */
+.breaking { background: var(--brand); color: #fff; font-weight: 800; font-size: .7em; padding: .2em .7em; border-radius: 99px; }
+.kicker { color: var(--brand); font-weight: 800; font-size: .74em; }
+.headline { margin: 0; font-family: var(--font-display); font-weight: 800; color: var(--ink); font-size: 1.45em; line-height: 1.22; flex: none; }
+.lead { margin: 0; font-size: .84em; line-height: 1.75; color: var(--ink); flex: none; }
+.photo { flex: 1; min-height: 6em; position: relative; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.photo img.ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.photo .cap { position: absolute; inset-inline: 0; bottom: 0; background: linear-gradient(transparent, #2d2024b0); color: #fff; font-weight: 700;
+  font-size: .72em; padding: 1.4em .9em .5em; }
+.photo .chg { position: absolute; top: .5em; inset-inline-start: .5em; z-index: 2; background: #fffaf3ee; }
+.up { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35em; text-align: center; cursor: pointer;
+  border: 3px dashed var(--rose); border-radius: 16px; background: #fff; padding: .6em; color: var(--brand-dark); transition: background .2s, border-color .2s; }
+.up:hover, .up:focus-within { background: var(--rose-soft); border-color: var(--brand); }
+.up input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.up .cam { width: 2.6em; height: 2.6em; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; }
+.up .cam svg { width: 58%; height: 58%; }
+.up b { font-family: var(--font-display); font-size: 1.05em; }
+.up small { color: var(--muted); font-size: .74em; line-height: 1.5; max-width: 22em; }
+.photo.empty .cap { position: static; background: none; color: var(--muted); padding: .35em 0 0; text-align: center; }
+
+/* news + interview */
+.qa { display: grid; gap: .25em; }
+.qa b { color: var(--brand); font-size: .78em; }
+.qa p { margin: 0; font-weight: 700; font-size: .86em; line-height: 1.5; }
+.sect { margin: .2em 0 0; font-family: var(--font-display); color: var(--brand-dark); font-size: 1em; font-weight: 800; border-top: 2px solid var(--rose); padding-top: .35em; }
+.ask { margin: 0; font-weight: 700; font-size: .88em; line-height: 1.55; }
+
+/* maze */
+.mzbox { display: grid; place-items: center; }
+.mzbox canvas { display: block; border-radius: 10px; box-shadow: 0 0 0 2px var(--border); touch-action: none; }
+.dpad { display: flex; gap: .4em; direction: ltr; }
+.dpad button { width: 2.6em; height: 2.6em; min-width: 44px; min-height: 44px; border-radius: 14px; border: 2px solid var(--border); background: #fff; color: var(--brand); font-size: 1em; font-weight: 800; padding: 0; }
+.dpad button:active { background: var(--rose-soft); }
+.steps { color: var(--muted); font-size: .78em; font-weight: 700; min-width: 5em; text-align: center; }
+
+/* weather */
+.wmap { width: 100%; height: 100%; display: block; }
+.wmap .sp { cursor: pointer; } .wmap .sp:focus { outline: none; } .wmap .sp:focus-visible .bg { stroke: var(--brand); stroke-width: 2; }
+.wmap .wl { font: 700 14px var(--font-body); fill: var(--brand-dark); text-anchor: middle; }
+.wmap .ring { fill: none; stroke: var(--brand); stroke-width: 3; }
+
+/* word search */
+.wsg { display: grid; grid-template-columns: repeat(8, 1fr); gap: .18em; width: min(100%, calc((100cqh - 15em) * 1)); margin-inline: auto; flex: none; }
+.wsg button { aspect-ratio: 1; min-width: 0; border-radius: 9px; border: 1.5px solid var(--border); background: #fff; font-family: var(--font-display);
+  font-weight: 700; font-size: 1.05em; color: var(--ink); padding: 0; display: grid; place-items: center; line-height: 1; }
+.wsg button.f { background: var(--rose); border-color: var(--rose); color: var(--brand-dark); }
+.wsg button.sel { background: var(--brand); color: #fff; border-color: var(--brand); }
+.chips { display: flex; flex-wrap: wrap; gap: .3em .4em; justify-content: center; list-style: none; margin: 0; padding: 0; flex: none; }
+.chips li { padding: .15em .7em; border-radius: 99px; background: #fff; border: 2px solid var(--border); font-weight: 700; font-size: .8em; }
+.chips li.f { background: var(--sage); border-color: var(--leaf); color: var(--leaf); text-decoration: line-through; text-decoration-thickness: 2px; }
+
+/* shadow */
+.shw { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1.05fr); gap: .5em; }
+.shw .who { min-height: 0; display: grid; place-items: center; background: var(--rose-soft); border-radius: 18px; }
+.shw .who img { height: 100%; max-height: 100%; width: auto; max-width: 100%; object-fit: contain; padding: .3em 0; }
+.opts4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35em; min-height: 0; }
+.opts4 button { min-height: 0; border: 2px solid var(--border); background: #fff; border-radius: 16px; padding: .3em .1em; display: flex; flex-direction: column; align-items: center; gap: .2em; }
+.opts4 img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.opts4 .lt { flex: none; width: 1.7em; height: 1.7em; border-radius: 50%; border: 2px solid var(--brand); color: var(--brand); display: grid; place-items: center; font-weight: 800; font-size: .85em; }
+.opts4 button.right { border-color: var(--success); background: #EAF5EE; box-shadow: 0 0 0 3px #CBE7D6; }
+.opts4 button.right .lt { background: var(--success); border-color: var(--success); color: #fff; }
+
+/* differences */
+.diffs { display: grid; grid-template-rows: 1fr 1fr; gap: .4em; }
+.wide .diffs { grid-template-rows: none; grid-template-columns: 1fr 1fr; }
+.diffs svg { width: 100%; height: 100%; display: block; cursor: pointer; }
+.fc { fill: none; stroke: var(--success); stroke-width: 3.5; }
+.found { display: flex; align-items: center; gap: .3em; justify-content: center; font-weight: 700; font-size: .8em; color: var(--muted); flex: none; }
+.found i { width: .95em; height: .95em; border-radius: 50%; border: 2px solid var(--rose); }
+.found i.on { background: var(--success); border-color: var(--success); }
+
+/* complete the shape */
+.shp { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: .45em; }
+.shp > button { min-height: 0; border: 2px solid var(--border); background: #fff; border-radius: 16px; padding: .25em; display: flex; flex-direction: column; align-items: center; }
+.shp > button.open { border-color: var(--brand); box-shadow: 0 0 0 3px var(--rose); }
+.shp svg { flex: 1; min-height: 0; width: 100%; }
+.shp .lb { flex: none; font-size: .72em; font-weight: 700; color: var(--muted); line-height: 1.3; padding-bottom: .1em; }
+.shp .lb b { color: var(--brand); }
+.base { fill: none; stroke: var(--brand); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.base.dash { stroke-dasharray: 5 6; stroke: #C99AA6; }
+.pick-row { flex: none; display: flex; gap: .35em; flex-wrap: wrap; justify-content: center; min-height: 44px; align-items: center; }
+.pick-row .gh { font-size: .78em; }
+.pick-row input { max-width: 14em; }
+
+/* dots */
+.dots { width: 100%; height: 100%; display: block; }
+.dp { cursor: pointer; } .dp .hit { fill: transparent; }
+.dp.nx .v { fill: var(--success); }
+.dp.nx .hit { fill: #24734A1f; }
+.dn { font: 800 9px var(--font-body); fill: var(--brand-dark); text-anchor: middle; }
+.jw { cursor: pointer; }
+
+/* patterns */
+.prow { display: flex; gap: .3em; justify-content: center; flex: none; }
+.pbox { width: 2.35em; height: 2.35em; min-width: 40px; min-height: 40px; border-radius: 12px; border: 2px solid var(--border); background: #fff; display: grid; place-items: center; padding: 0;
+  font-weight: 800; color: var(--brand); font-size: 1em; }
+.pbox svg { width: 72%; height: 72%; }
+button.pbox[data-p] { border-style: dashed; border-color: var(--brand); }
+.pbox.ok { border-color: var(--success); background: #EAF5EE; }
+.popts { display: flex; gap: .3em; justify-content: center; background: var(--rose-soft); border-radius: 14px; padding: .3em; flex: none; }
+.pats { display: flex; flex-direction: column; gap: .45em; justify-content: center; }
+
+/* plant */
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25em; flex: none; }
+.days button { min-height: 40px; border-radius: 11px; border: 2px solid var(--border); background: #fff; font-weight: 800; font-size: .78em; color: var(--brand-dark); padding: 0; position: relative; }
+.days button.has::after { content: ""; position: absolute; top: 4px; inset-inline-end: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--leaf); }
+.days button.on { border-color: var(--brand); background: var(--brand); color: #fff; }
+.lenrow { display: flex; align-items: center; gap: .5em; font-weight: 700; font-size: .86em; flex: none; justify-content: center; }
+.lenrow input { width: 5em !important; text-align: center; }
+.chart { display: flex; align-items: flex-end; gap: .2em; height: 3.2em; flex: none; border-bottom: 2px solid var(--leaf); padding: 0 .2em; }
+.chart i { flex: 1; background: linear-gradient(var(--leaf), #86A97F); border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
+.chart i.on { outline: 2px solid var(--brand); outline-offset: 1px; }
+.ctext { text-align: center; color: var(--leaf); font-weight: 700; font-size: .78em; margin: 0; flex: none; }
+
+/* colouring */
+.colour { width: 100%; height: 100%; display: block; }
+.fz { cursor: pointer; }
+.pal { display: flex; flex-wrap: wrap; gap: .3em; justify-content: center; align-items: center; flex: none; }
+.pal button[data-pc] { width: 2.2em; height: 2.2em; min-width: 40px; min-height: 40px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--border); padding: 0; }
+.pal button.on { box-shadow: 0 0 0 3px var(--brand); transform: scale(1.08); }
+
+/* wanted + ads */
+.wanted { border: 3px solid var(--brand); border-radius: 16px; padding: .5em .7em; background: #fff; display: flex; flex-direction: column; gap: .35em; }
+.wanted .wb { margin: 0; font-size: .8em; line-height: 1.65; }
+.tbar { height: .55em; border-radius: 99px; background: var(--rose-soft); overflow: hidden; flex: none; }
+.tbar i { display: block; height: 100%; background: var(--brand); border-radius: 99px; transition: width .4s; }
+.tnote { margin: 0; text-align: center; color: var(--muted); font-size: .74em; font-weight: 700; }
+.ads { display: grid; grid-template-columns: 1fr 1fr; gap: .4em; flex: none; }
+.ad { border: 2px dashed var(--brand); border-radius: 12px; padding: .35em .55em; background: #fff; }
+.ad b { display: block; font-family: var(--font-display); color: var(--brand); font-size: .9em; }
+.ad p { margin: .1em 0 0; font-size: .72em; line-height: 1.55; }
+
+/* certificate */
+.cert { flex: 1; min-height: 0; position: relative; border: 4px double var(--gold2); border-radius: 18px; background: #fffdf8;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .3em; padding: .8em; }
+.cert::before { content: ""; position: absolute; inset: .4em; border: 2px solid var(--rose); border-radius: 12px; pointer-events: none; }
+.cert img.pr { height: 26%; min-height: 3em; }
+.cert h3 { margin: 0; font-family: var(--font-display); color: var(--brand); font-size: 1.35em; font-weight: 800; }
+.cert .to { color: var(--muted); font-size: .8em; font-weight: 700; }
+.cert .cn { font-family: var(--font-display); font-size: 1.8em; font-weight: 800; color: var(--brand-dark); border-bottom: 2px dotted var(--gold2); padding: 0 .6em; line-height: 1.3; }
+.cert .why { font-size: .84em; line-height: 1.6; }
+.cert .tt { font-weight: 800; color: var(--brand); }
+.cstars { display: flex; gap: .25em; } .cstars svg { width: 1.5em; height: 1.5em; fill: #EFE3D6; transition: fill .4s; }
+.cstars.on svg { fill: var(--gold2); }
+.seal { position: absolute; top: .9em; inset-inline-start: .9em; width: 4.2em; height: 4.2em; border-radius: 50%; background: var(--brand); color: #fff;
+  display: grid; place-items: center; text-align: center; font-weight: 800; font-size: .7em; line-height: 1.3; transform: rotate(-14deg);
+  box-shadow: 0 0 0 4px #fff, 0 0 0 6px var(--brand); }
+.seal.pop { animation: wow .6s ease; }
+.cnote { margin: 0; text-align: center; color: var(--muted); font-size: .76em; font-weight: 700; flex: none; }
+
+/* learn */
+.feel { display: flex; gap: .5em; justify-content: center; flex: none; }
+.feel button { display: flex; flex-direction: column; align-items: center; gap: .15em; min-width: 4.4em; min-height: 44px; border: 2px solid var(--border); border-radius: 16px; background: #fff; padding: .35em; font-weight: 700; font-size: .8em; }
+.feel button svg { width: 2.4em; height: 2.4em; }
+.feel button.on { border-color: var(--brand); background: var(--rose-soft); }
+.val { display: inline-block; background: var(--sage); color: var(--leaf); font-weight: 800; border-radius: 99px; padding: .15em .8em; font-size: .8em; }
+
+/* parents */
+.pq { margin: 0; padding: 0; list-style: none; display: grid; gap: .3em; flex: none; }
+.pq label { display: flex; gap: .5em; align-items: flex-start; background: #fff; border-radius: 12px; padding: .35em .55em; font-size: .8em; line-height: 1.55; font-weight: 700; cursor: pointer; }
+.pq input { width: 1.25em; height: 1.25em; accent-color: var(--brand); flex: none; margin-top: .15em; }
+.tip { background: var(--rose-soft); border-radius: 14px; padding: .45em .7em; font-size: .78em; line-height: 1.65; flex: none; }
+.tip p { margin: .2em 0 0; }
+.tools { display: flex; flex-wrap: wrap; gap: .3em; justify-content: center; flex: none; }
+.tools .gh { font-size: .7em; min-height: 40px; }
+.tools label.gh { cursor: pointer; } .tools label input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.gh.sure { background: var(--brand); color: #fff; border-color: var(--brand); }
+.np .hint { margin: 4px 0 0; text-align: center; color: #6F5D63; font-size: .85em; min-height: 1.4em; }
+.shw .who { position: relative; }
+.shw .who img { position: absolute; inset: .3em; width: calc(100% - .6em); height: calc(100% - .6em); max-width: none; max-height: none; padding: 0; object-fit: contain; }
+.opts4 button { position: relative; overflow: hidden; }
+.diffs svg .frm { fill: none; stroke: #E7D9D7; stroke-width: 6; }
+.diffs .fc { stroke-width: 12; }
+.ink { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.dbox { min-height: 0; display: grid; place-items: center; }
+svg.draw { width: 100%; height: 100%; max-width: 100%; display: block; touch-action: none; cursor: crosshair; border-radius: 16px; outline: 2px solid #E7D9D7; outline-offset: -2px; }
+.dtools { display: flex; flex-wrap: wrap; gap: .35em; align-items: center; justify-content: center; margin-top: .35em; flex: none; }
+.dtools .pen { width: 34px; height: 34px; min-width: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #E7D9D7; padding: 0; }
+.dtools .pen.on { box-shadow: 0 0 0 3px #771427; }
+.hint-btn { align-self: center; margin-top: .35em; flex: none; }
+.hints { display: flex; gap: .4em; align-items: center; justify-content: center; margin-top: .35em; flex: none; flex-wrap: wrap; }
+.hints .hl { font-weight: 700; color: #771427; font-size: .85em; }
+.hints figure { margin: 0; display: flex; flex-direction: column; align-items: center; background: #FBE6EC; border-radius: 12px; padding: .2em .4em; }
+.hints svg { width: 2.6em; height: 2.6em; }
+.hints figcaption { font-size: .75em; font-weight: 700; color: #4E0D1C; }
+.back { justify-content: center; align-items: center; text-align: center; gap: .6em; background: linear-gradient(#FBE6EC, #FFF8F2); }
+.back .bk-hab { max-height: 55%; max-width: 70%; object-fit: contain; }
+.back .bk-say { font-family: var(--font-display); color: #771427; font-size: 1.15em; font-weight: 700; margin: 0; }
+.back .bk-logo { height: 2.2em; }
+
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <img class="logo" src="img/logo-burgundy.png" alt="حبكة">
+    <button class="round nav" id="prevBtn" aria-label="الصفحة السابقة"></button>
+    <ol class="progress" id="progress" aria-hidden="true"></ol>
+    <span class="sr" id="progressText" aria-live="polite"></span>
+    <button class="round nav" id="nextBtn" aria-label="الصفحة التالية"></button>
+    <button class="round" id="soundBtn" aria-expanded="false" aria-controls="soundPop" aria-label="المؤثرات الصوتية"></button>
+  </header>
+  <div class="sound-pop" id="soundPop" role="group" aria-label="المؤثرات الصوتية">
+    <label>المؤثرات الصوتية <input type="checkbox" class="switch" id="soundOn"></label>
+    <label for="vol" class="sr">مستوى الصوت</label>
+    <input type="range" id="vol" min="0.1" max="1" step="0.05" aria-label="مستوى الصوت">
+  </div>
+  <main class="stage" id="stage">
+    <section class="welcome" id="welcome"></section>
+    <div class="desk hidden" id="desk">
+      <div class="book" id="book" aria-roledescription="جريدة">
+        <div class="board l"></div><div class="board r"></div><div class="edge l"></div><div class="edge r"></div>
+        <div class="slot r" id="slotR"></div><div class="slot l" id="slotL"></div>
+        <div class="peel" id="peel"></div>
+        <div class="fx" id="fx"></div>
+      </div>
+      <div class="toast" id="toast" role="status"><img src="img/habbouk-face.webp" alt=""><span></span></div>
+    </div>
+  </main>
+</div>
+<script>
+(() => {
+"use strict";
+const DATA = {"mazeKarim": [[9, 1, 5, 5, 3, 13, 5, 1, 3, 9, 7, 11], [10, 12, 3, 13, 4, 5, 5, 2, 12, 6, 9, 6], [8, 7, 12, 3, 11, 9, 5, 6, 9, 5, 6, 11], [10, 9, 5, 6, 12, 6, 9, 3, 10, 13, 1, 2], [10, 12, 5, 3, 9, 5, 6, 10, 12, 3, 14, 10], [10, 13, 3, 12, 6, 9, 7, 8, 7, 12, 3, 10], [12, 3, 8, 5, 5, 2, 9, 6, 9, 5, 6, 10], [11, 10, 12, 3, 9, 6, 12, 3, 10, 13, 1, 2], [12, 4, 5, 6, 12, 5, 7, 12, 4, 5, 6, 14]], "ws": {"grid": ["عشثسقحغب", "ظاخبصديت", "صمصتةياد", "حتعصبقسو", "بغثدقةمق", "وغتاجبيغ", "كغشبدبنع", "يبطلجرصج"], "placed": [["ياسمين", [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 6]]], ["حديقة", [[0, 5], [1, 5], [2, 5], [3, 5], [4, 5]]], ["حبّوك", [[3, 0], [4, 0], [5, 0], [6, 0]]], ["تاج", [[5, 2], [5, 3], [5, 4]]], ["شام", [[0, 1], [1, 1], [2, 1]]], ["قصة", [[0, 4], [1, 4], [2, 4]]], ["بطل", [[7, 1], [7, 2], [7, 3]]]]}};
+/* the story settings: the server puts the admin's settings (or a child's own) in place of null */
+const SERVED = /*HOBKA_NEWS*/null/*END*/;
+const DEF = Object.assign({"name": "كريم", "gender": "boy", "story_title": "{name}.. الطبيبُ الصغير", "value": "التعاطف والإصغاء", "issue": "العدد الخاص بالبطل {name}", "headline_kicker": "عاجل من عيادة الحيّ", "headline": "{name} يصبح طبيباً ليوم واحد!", "lead": "في يومِ «طبيبٌ ليومٍ واحد»، لبسَ {name} المعطفَ الأبيض، وعلّقَ السمّاعةَ حولَ رقبته، واستقبلَ أوّلَ مرضاه في عيادة الحيّ. وتقولُ مصادرُنا إنّه طمأنَ لين الخائفة بابتسامة، وأصغى إلى أبي سامي حتّى آخرِ كلمة.", "draw_prompt": "ارسم صورة الخبر: {name} في العيادة", "write_prompt": "شو صار بالعيادة؟ اكتب الخبر بكلماتك", "interview": ["شو أحلى شي عملته بالقصة؟", "لو كنتَ مكان {name} ولين خايفة، شو كنتَ عملت؟", "شو الكلمة الطيّبة اللي بتحب تسمعها من حدا؟"], "maze_title": "ساعد حبّوك يوصل لعيادة الدكتور {name}!", "maze_goal": "العيادة", "continue_prompt": "وبعد ما خلصت المغامرة.. شو صار؟", "continue_panels": ["رجع {name} عالبيت، و…", "", "", "وبالآخر…"], "wanted_title": "مطلوب: طبيب قلوب صغير!", "wanted_body": "المهمة: كل يوم ساعد شخصاً بابتسامة، أو أصغِ إليه جيّداً، أو قل له كلمة طيّبة. المدّة: ٧ أيام. المكافأة: شهادة «بطل الأسبوع».", "tracker_cols": ["ابتسامة", "إصغاء", "كلمة طيّبة"], "small_ads": [["مفقود", "ابتسامة لين! آخر مرّة شوهدت قبل الفحص. من يجدها يعيدها بكلمة طيّبة."], ["للإعارة", "سمّاعة الدكتور {name}: تسمع دقّات القلب «دُم.. دُم.. دُم» مجاناً!"]], "certificate_reason": "لأنّه أصغى للآخرين، وساعدهم من قلبه", "certificate_title": "طبيب القلوب الصغير", "parent_questions": ["ليش لين كانت خايفة؟ وشو اللي طمّنها؟", "كيف عرفنا إنّ {name} كان عم يسمع أبو سامي منيح؟", "إمتى حسّيت إنّ حدا سمعك منيح؟ وكيف كان شعورك؟"], "parent_tip": "الإصغاء مهارة تُتعلَّم بالقدوة. هالأسبوع، لما يحكيلكم طفلكم، نزّلوا الموبايل وانظروا لعيونه حتى يخلّص كلامه، ثم أعيدوا له بكلماتكم شو فهمتوا. هيك بيتعلّم إنّ الإصغاء نوع من الحب."}, SERVED || {});
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ICON = {
+  fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg>',
+  off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.5h2c.7-1.3 2.2-2.5 4.3-2.5 3.7 0 5.8 3.8 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.6L12 17.1l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z"/></svg>',
+};
+const AR = "٠١٢٣٤٥٦٧٨٩", an = n => String(n).replace(/\d/g, d => AR[d]);
+const BR = "#771427", BRD = "#4E0D1C", ROSE = "#F3CAD6", INK = "#2D2024", LEAF = "#4F7A4A", APR = "#F2B577", SKY = "#BFD8EA", GOLD = "#D9A93C";
+const today = new Date().toLocaleDateString("ar-SY", { day: "numeric", month: "long", year: "numeric" });
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); return true; } catch { return false; } },
+  raw(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} } };
+
+/* ---------- state: autosaved on this device; photos are kept apart so the notes stay small ---------- */
+let CFG = SERVED ? Object.assign({}, DEF) : Object.assign({}, DEF, LS.get("hn-cfg", {}));
+const NS = SERVED && SERVED.ns ? SERVED.ns + ":" : "";   // a child's private link keeps its work apart from the demo on the same device
+const KEY = () => "hobka-news:" + NS + CFG.story_title;
+const PK = id => "hobka-news-ph:" + NS + CFG.story_title + ":" + id;
+const blank = () => ({ name: "", gender: CFG.gender === "girl" ? "girl" : "boy", at: null, tx: {}, maze: null, w: -1, ws: [], sh: -1, diff: [],
+  shape: {}, draw: {}, dots: 0, jw: {}, pat: [0, 0, 0], own: [0, 0, 0, 0, 0, 0], fill: {}, pday: 0, len: {}, ticks: {}, sealed: false, feel: -1, pq: {},
+  sound: { on: true, vol: .7 } });
+let S;
+const loadS = () => { S = Object.assign(blank(), LS.get(KEY(), {})); };
+loadS();
+const save = () => { if (!LS.set(KEY(), S)) say("ذاكرة المتصفح ممتلئة، آخر تعديل ما انحفظ"); };
+const nm = () => S.name || CFG.name;
+const gx = (boy, girl) => S.gender === "girl" ? girl : boy;
+const T = s => String(s == null ? "" : s).split("{name}").join(nm());
+const t = s => esc(T(s));
+const getPh = id => LS.raw(PK(id));
+const setPh = (id, data) => { if (LS.set(PK(id), data)) return true; say("ما في مكان للصورة بذاكرة المتصفح، جرّب صورة تانية أو امسح صورة قديمة"); return false; };
+const PHOTO_IDS = ["front", ...Array.from({ length: 14 }, (_, i) => "p" + i)];
+
+/* ---------- the newspaper's pages, in reading order; two face each other on a wide screen ---------- */
+const PAGES = [
+  { id: "front", sec: "الصفحة الأولى" },
+  { id: "maze", sec: "ألغاز" }, { id: "weather", sec: "الطقس" },
+  { id: "words", sec: "ألغاز" }, { id: "shadow", sec: "ألغاز" },
+  { id: "diff", sec: "ألغاز" }, { id: "shape", sec: "إبداع" },
+  { id: "dots", sec: "ألغاز" }, { id: "pattern", sec: "ألغاز" },
+  { id: "plant", sec: "علوم" }, { id: "colour", sec: "إبداع" },
+  { id: "wanted", sec: "إعلانات مبوّبة" }, { id: "cert", sec: "شهادات" },
+  { id: "learn", sec: "دفتري" }, { id: "parents", sec: "للأهل" },
+  { id: "back", sec: "" },
+];
+function plan() {
+  const sp = [];
+  for (let k = 0; k < PAGES.length; k += 2) sp.push({ key: "s" + k / 2, r: { kind: PAGES[k].id, i: k }, l: PAGES[k + 1] ? { kind: PAGES[k + 1].id, i: k + 1 } : { kind: "blank" } });
+  return sp;
+}
+const isLocked = () => false;   // a newspaper: every page is open, nothing waits on an answer
+let MODE = "spread", VIEWS = [], idx = 0;
+function buildViews() {
+  const sp = plan(), cover = { kind: "cover" };
+  if (MODE === "spread") VIEWS = [{ key: "cover", l: cover }, ...sp.map(s => ({ key: s.key, r: s.r, l: s.l }))];
+  else { VIEWS = [{ key: "cover", s: cover }]; sp.forEach(s => [s.r, s.l].forEach((d, j) => { if (d.kind !== "blank") VIEWS.push({ key: s.key, sub: j, s: d }); })); }
+  return sp;
+}
+const viewPages = v => v ? (MODE === "spread" ? [v.r, v.l] : [v.s]).filter(Boolean) : [];
+const locked = v => viewPages(v).some(isLocked);
+const posKey = () => { const v = VIEWS[idx]; return v ? { key: v.key, sub: v.sub || 0 } : null; };
+function findPos(at) {
+  if (!at) return 0;
+  let i = VIEWS.findIndex(v => v.key === at.key && (MODE === "spread" || (v.sub || 0) === (at.sub || 0)));
+  if (i < 0) i = VIEWS.findIndex(v => v.key === at.key);
+  return Math.max(0, i);
+}
+
+/* ---------- sound effects only (no narration, no music); nothing plays before the first touch ---------- */
+let AC = null;
+const ctx = () => { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); } if (AC && AC.state === "suspended") AC.resume(); return AC; };
+function tone(f, dur, { type = "sine", gain = .22, at = 0, to } = {}) {
+  if (!S.sound.on || !AC) return;
+  const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain * S.sound.vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + .05);
+}
+let NOISE = null;
+const noiseBuf = () => { if (!NOISE) { NOISE = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return NOISE; };
+function noise(dur, freq, gain, q = .8) {
+  if (!S.sound.on || !AC) return;
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime;
+  f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain * S.sound.vol, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.buffer = noiseBuf(); s.connect(f).connect(g).connect(AC.destination); s.start(t, Math.random()); s.stop(t + dur + .05);
+}
+/* the paper rustle follows the speed of the page: it is loud only while the sheet really moves */
+let RUST = null;
+function rustle(on) {
+  if (on) {
+    if (RUST || !S.sound.on || !AC) return;
+    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), h = AC.createBiquadFilter(), g = AC.createGain();
+    f.type = "bandpass"; f.frequency.value = 2200; f.Q.value = .6; h.type = "highpass"; h.frequency.value = 700; g.gain.value = 0;
+    s.buffer = noiseBuf(); s.loop = true; s.connect(f).connect(h).connect(g).connect(AC.destination); s.start();
+    RUST = { s, f, g };
+  } else if (RUST) { const r = RUST; RUST = null; r.g.gain.setTargetAtTime(0, AC.currentTime, .04); r.s.stop(AC.currentTime + .3); }
+}
+function rustleSpeed(v) {           // v: page widths per second
+  if (!RUST) return;
+  const t = AC.currentTime, k = Math.min(1, v / 4);
+  RUST.g.gain.setTargetAtTime(k * .42 * S.sound.vol, t, .035);
+  RUST.f.frequency.setTargetAtTime(1500 + k * 2600, t, .05);
+}
+const SFX = {
+  lift: () => noise(.09, 3200, .16),
+  land: () => { noise(.13, 380, .55, .9); tone(95, .14, { gain: .16 }); },
+  star: () => [784, 988, 1319, 1568].forEach((f, i) => tone(f, .4, { at: i * .08, gain: .14, type: "triangle" })),
+  soft: () => tone(392, .3, { to: 294, gain: .12 }),
+  tap: () => tone(600, .1, { to: 900, gain: .1 }),
+  heart: () => tone(740, .16, { gain: .1, type: "triangle" }),
+  coat: () => { noise(.3, 900, .4); tone(523, .25, { at: .2, gain: .1, type: "triangle" }); },
+  curtain: () => noise(.7, 1300, .22, .5),
+  heartbeat: () => [0, .32, .64].forEach(a => { tone(70, .16, { at: a, gain: .5 }); tone(60, .14, { at: a + .14, gain: .35 }); }),
+  hello: () => [523, 659, 784].forEach((f, i) => tone(f, .25, { at: i * .1, gain: .1, type: "triangle" })),
+  no: () => tone(220, .18, { gain: .1, type: "triangle" }),
+};
+const EVENT_SFX = { heart: "heartbeat" };
+
+/* ---------- layout: the biggest book that fits; two pages when there is room, else one ---------- */
+const stage = $("#stage"), book = $("#book"), slotR = $("#slotR"), slotL = $("#slotL"), fx = $("#fx"), peel = $("#peel");
+let PW = 400, PH = 500, PAGES_WIDE = false;
+function measure() {
+  const W = stage.clientWidth - 30, H = stage.clientHeight - 26;
+  let pw = Math.min(W / 2, H * 1.0), ph = H, mode = "spread";
+  if (pw / ph < .62) {                       // too narrow for two pages: one page at a time
+    mode = "single"; pw = Math.min(W, H * .86); ph = H;
+    if (pw / ph < .55) ph = pw / .55;
+  } else if (pw / ph < .7) ph = pw / .7;
+  PW = Math.floor(pw); PH = Math.floor(ph); PAGES_WIDE = PW / PH > .95;
+  const root = document.documentElement.style;
+  root.setProperty("--pw", PW + "px"); root.setProperty("--ph", PH + "px");
+  root.setProperty("--fs", Math.round(Math.max(15, Math.min(23, PW / 22, PH / 27))) + "px");
+  const bw = mode === "spread" ? PW * 2 : PW;
+  book.style.left = Math.round((stage.clientWidth - bw) / 2) + "px";
+  book.style.top = Math.round((stage.clientHeight - PH) / 2 + 2) + "px";
+  book.classList.toggle("single", mode === "single");
+  book.classList.toggle("wide", PAGES_WIDE);
+  const changed = mode !== MODE; MODE = mode; return changed;
+}
+const narrow = () => PW / PH < .8 || PH < 430;   // small pages: the drawing above the words, not under a band
+/* ---------- pages ---------- */
+const face = () => `<img class="face" src="img/habbouk-face.webp" alt="" width="177" height="200">`;
+const hab = (txt, cls = "") => `<div class="hab ${cls}">${face()}<p>${txt}</p></div>`;
+let toastT = 0;
+function say(msg) {
+  const tt = $("#toast"); if (!tt) return; $("span", tt).textContent = msg; tt.classList.add("on");
+  clearTimeout(toastT); toastT = setTimeout(() => tt.classList.remove("on"), 2600);
+}
+function nudge() { SFX.no(); }
+const head = (d, title, sub) => `<div class="run"><span>${PAGES[d.i].sec}</span><span class="nm">جريدة حبّوك</span><span>صفحة ${an(d.i + 1)}</span></div>
+  <h2 class="ttl">${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}`;
+const ta = (key, rows, label, ph = "") => `<textarea data-tx="${key}" rows="${rows}" aria-label="${esc(label)}" placeholder="${esc(ph)}">${esc(S.tx[key] || "")}</textarea>`;
+const upload = (id, big, small) => `<label class="up" data-nodrag><input type="file" accept="image/*" data-ph="${id}"><span class="cam">${ICON.cam}</span><b>${big}</b>${small ? `<small>${small}</small>` : ""}</label>`;
+
+/* photos: made small on the device (the long side at most 720px) and kept on this device only */
+function readPhoto(file, cb) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    const k = Math.min(1, 720 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    let q = .78, d = c.toDataURL("image/jpeg", q);
+    while (d.length > 260000 && q > .4) { q -= .12; d = c.toDataURL("image/jpeg", q); }
+    cb(d);
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); say("ما قدرنا نفتح هالصورة، جرّب صورة تانية"); };
+  im.src = url;
+}
+
+const DONE = {
+  front: () => !!getPh("front"), maze: () => !!(S.maze && S.maze.won), weather: () => S.w >= 0,
+  words: () => S.ws.length === DATA.ws.placed.length, shadow: () => S.sh === SH_OK, diff: () => S.diff.length === 5,
+  shape: () => [0, 1, 2, 3].every(i => (S.draw[i] || []).length), dots: () => S.dots > DOTS.length, pattern: () => S.pat.every(Boolean),
+  plant: () => PHOTO_IDS.slice(1).some(id => getPh(id)) || Object.values(S.len).some(Boolean), colour: () => Object.keys(S.fill).length >= 4,
+  wanted: () => daysDone() >= 7, cert: () => certOn(), learn: () => !!(S.tx.learn || "").trim() || S.feel >= 0, parents: () => false,
+};
+
+function renderPage(d, side) {
+  const el = document.createElement("div");
+  el.className = `page np side-${side} k-${d ? d.kind : "blank"}`;
+  el._side = side;
+  if (!d) return el;
+  el._d = d;
+  const f = HTML[d.kind] || HTML.blank;
+  el.innerHTML = f(d) + (d.i != null && d.kind !== "back" ? `<span class="folio">${an(d.i + 1)}</span>` : "");
+  (WIRE[d.kind] || (() => {}))(el, d);
+  $$("[data-tx]", el).forEach(a => a.addEventListener("input", () => { S.tx[a.dataset.tx] = a.value; save(); }));
+  $$("input[data-ph]", el).forEach(inp => inp.addEventListener("change", () => {
+    const id = inp.dataset.ph; ctx();
+    readPhoto(inp.files[0], data => { if (setPh(id, data)) { SFX.star(); redraw(el); progress(); } });
+    inp.value = "";
+  }));
+  return el;
+}
+/* a page that changed: drawn again in its place */
+function redraw(el) {
+  if (!el || !el.isConnected) return null;
+  const n = renderPage(el._d, el._side); el.replaceWith(n); fitPage(n); return n;
+}
+const done = (el, n = 14) => { SFX.star(); progress(); sparkle(el, n); };
+
+const HTML = {}, WIRE = {};
+HTML.blank = () => `<div class="pc"><div class="orn" style="margin:auto">✦ ✦ ✦</div></div>`;
+
+/* cover: the prince in front of his castle, with the newspaper's masthead */
+HTML.cover = () => `<img class="nc-art" src="img/prince-cape.webp" alt="حبّوك الأمير قدّام القلعة"><div class="pc">
+  <div class="nc-mast"><img src="img/logo-burgundy.png" alt="حبكة"><h1>جريدة حبّوك</h1><p class="is">${t(CFG.issue)}</p>
+  <div class="mt"><span>${gx("المراسل", "المراسلة")}: ${esc(nm())}</span><span>${today}</span></div></div>
+  <span class="open-hint">${ICON.fwd} ${gx("اسحب الطرف لتفتح الجريدة", "اسحبي الطرف لتفتحي الجريدة")}</span></div>`;
+
+/* back cover: Habbouk says goodbye */
+HTML.back = () => `<div class="pc back"><img class="bk-hab" src="img/habbouk-full.webp" alt="حبّوك">
+  <p class="bk-say">${gx("شكراً يا مراسلي الشاطر! نلتقي بالعدد الجاي 💛", "شكراً يا مراسلتي الشاطرة! نلتقي بالعدد الجاي 💛")}</p>
+  <img class="bk-logo" src="img/logo-burgundy.png" alt="حبكة"></div>`;
+
+/* 1: the front page, with the reporter's own photo */
+HTML.front = d => {
+  const ph = getPh("front"), cap = "صورة: بعدسة " + gx("المراسل ", "المراسلة ") + esc(nm());
+  const what = esc(T(CFG.draw_prompt || "").replace(/^ارسم[ي]?\s*/, ""));
+  return `<div class="pc">${head(d, `<span class="breaking">خبر عاجل</span> <span class="kicker">${t(CFG.headline_kicker)}</span>`)}
+  <p class="headline">${t(CFG.headline)}</p><p class="lead">${t(CFG.lead)}</p>
+  ${ph ? `<figure class="photo" style="margin:0"><img class="ph" src="${ph}" alt="${cap}"><label class="gh chg" data-nodrag><input type="file" accept="image/*" data-ph="front" style="position:absolute;width:1px;height:1px;opacity:0">${ICON.cam.replace("<svg", '<svg width="18" height="18"')} غيّر الصورة</label><figcaption class="cap">${cap}</figcaption></figure>`
+    : `<div class="photo empty">${upload("front", gx("اضغط وارفع صورة الخبر", "اضغطي وارفعي صورة الخبر"), `${what}<br>${gx("صوّر حالك بزيّ البطل، أو صوّر رسمة عملتها على ورقة", "صوّري حالك بزيّ البطلة، أو صوّري رسمة عملتيها على ورقة")}`)}<p class="cap">${cap}</p></div>`}</div>`;
+};
+
+/* 2: the news in the child's words, and the interview */
+HTML.news = d => `<div class="pc">${head(d, "أخبار الحكاية", `من قصة «${t(CFG.story_title)}»`)}
+  <p class="ask">${t(CFG.write_prompt)}:</p>${ta("news", 3, CFG.write_prompt, "اكتب هون…")}
+  <h3 class="sect">مقابلة حصرية مع حبّوك</h3>
+  ${(CFG.interview || []).map((q, i) => `<div class="qa"><b>حبّوك يسأل:</b><p>${t(q)}</p>${ta("q" + i, 2, q)}</div>`).join("")}</div>`;
+
+/* 3: the maze */
+const faceImg = new Image(); faceImg.src = "img/face.webp";
+HTML.maze = d => {
+  const won = S.maze && S.maze.won;
+  return `<div class="pc">${head(d, t(CFG.maze_title))}
+  ${won ? hab(`وصلت! شكراً يا ${gx("بطل", "بطلة")} 💛`) : `<p class="sub">${gx("حرّك حبّوك بالأسهم، أو اسحب بإصبعك فوق المتاهة", "حرّكي حبّوك بالأسهم، أو اسحبي بإصبعك فوق المتاهة")}</p>`}
+  <div class="grow1 mzbox"><canvas data-nodrag tabindex="0" aria-label="المتاهة"></canvas></div>
+  <div class="row"><div class="dpad"><button data-m="-1,0" aria-label="لليسار">←</button><button data-m="0,-1" aria-label="لفوق">↑</button><button data-m="0,1" aria-label="لتحت">↓</button><button data-m="1,0" aria-label="لليمين">→</button></div>
+  <span class="steps"></span><button class="gh" data-new>متاهة جديدة</button></div></div>`;
+};
+function mazeState() {
+  if (!S.maze || !S.maze.walls) { const w = DATA.mazeKarim; S.maze = { walls: w, p: [w[0].length - 1, 0], trail: [[w[0].length - 1, 0] + ""], steps: 0, won: false, sol: false }; }
+  return S.maze;
+}
+function genWalls(C, R) {
+  const m = Array.from({ length: R }, () => Array(C).fill(15)), seen = new Set([C - 1 + ",0"]), st = [[C - 1, 0]];
+  const D = [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]];
+  while (st.length) {
+    const [x, y] = st[st.length - 1];
+    const nb = D.filter(([dx, dy]) => { const a = x + dx, b = y + dy; return a >= 0 && b >= 0 && a < C && b < R && !seen.has(a + "," + b); });
+    if (!nb.length) { st.pop(); continue; }
+    const [dx, dy, w1, w2] = nb[Math.floor(Math.random() * nb.length)];
+    m[y][x] &= ~w1; m[y + dy][x + dx] &= ~w2; seen.add((x + dx) + "," + (y + dy)); st.push([x + dx, y + dy]);
+  }
+  return m;
+}
+function solveMaze(w) {
+  const R = w.length, C = w[0].length, s = [C - 1, 0], prev = { [s]: null }, q = [s];
+  while (q.length) {
+    const c = q.shift(); if (c[0] === 0 && c[1] === R - 1) break; const v = w[c[1]][c[0]];
+    [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]].forEach(([dx, dy, b]) => { if (v & b) return; const n = [c[0] + dx, c[1] + dy]; if (!(n in prev)) { prev[n] = c; q.push(n); } });
+  }
+  const p = []; let c = [0, R - 1]; while (c) { p.push(c); c = prev[c]; } return p;
+}
+const clinic = (g, x, y, cs) => { const s = cs / 48; g.save(); g.translate(x + cs * .04, y + cs * .02); g.scale(s * .95, s * .95);
+  g.lineJoin = "round"; g.fillStyle = "#fff"; g.strokeStyle = BR; g.lineWidth = 2.6; g.beginPath(); g.moveTo(6, 44); g.lineTo(6, 18); g.lineTo(24, 6); g.lineTo(42, 18); g.lineTo(42, 44); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = ROSE; g.lineWidth = 2.2; g.fillRect(18, 30, 12, 14); g.strokeRect(18, 30, 12, 14); g.strokeStyle = "#C0392B"; g.lineWidth = 3.4; g.lineCap = "round"; g.beginPath(); g.moveTo(24, 14); g.lineTo(24, 24); g.moveTo(19, 19); g.lineTo(29, 19); g.stroke(); g.restore(); };
+WIRE.maze = (el) => {
+  const M = mazeState(), cv = $("canvas", el), box = $(".mzbox", el), stepsEl = $(".steps", el);
+  const draw = () => {
+    const w = M.walls, R = w.length, C = w[0].length, bw = box.clientWidth, bh = box.clientHeight; if (!bw || !bh) return;
+    const cs = Math.max(8, Math.floor(Math.min(bw / C, bh / R))), W = cs * C, H = cs * R, dpr = Math.min(2, devicePixelRatio || 1);
+    cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    g.fillStyle = ROSE; M.trail.forEach(k => { const [x, y] = k.split(",").map(Number); g.beginPath(); g.arc(x * cs + cs / 2, y * cs + cs / 2, cs * .12, 0, 7); g.fill(); });
+    if (M.sol) { const p = solveMaze(w); g.strokeStyle = LEAF; g.globalAlpha = .5; g.lineWidth = cs * .28; g.lineCap = g.lineJoin = "round"; g.beginPath();
+      p.forEach(([x, y], i) => i ? g.lineTo(x * cs + cs / 2, y * cs + cs / 2) : g.moveTo(x * cs + cs / 2, y * cs + cs / 2)); g.stroke(); g.globalAlpha = 1; }
+    clinic(g, 0, (R - 1) * cs, cs);
+    g.strokeStyle = BR; g.lineWidth = Math.max(2.5, cs * .1); g.lineCap = "round"; g.beginPath();
+    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) { const v = w[y][x], X = x * cs, Y = y * cs;
+      if (v & 1) { g.moveTo(X, Y); g.lineTo(X + cs, Y); } if (v & 8) { g.moveTo(X, Y); g.lineTo(X, Y + cs); }
+      if (y === R - 1 && v & 4) { g.moveTo(X, Y + cs); g.lineTo(X + cs, Y + cs); } if (x === C - 1 && v & 2 && y !== 0) { g.moveTo(X + cs, Y); g.lineTo(X + cs, Y + cs); } }
+    g.stroke();
+    const [px, py] = M.p, cx = px * cs + cs / 2, cy = py * cs + cs / 2, r = cs * .46;
+    g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = ROSE; g.fill(); g.clip();
+    if (faceImg.complete && faceImg.naturalWidth) { const k = Math.max(2 * r / faceImg.naturalWidth, 2 * r / faceImg.naturalHeight) * 1.08, iw = faceImg.naturalWidth * k, ih = faceImg.naturalHeight * k; g.drawImage(faceImg, cx - iw / 2, cy - r * 1.04, iw, ih); }
+    g.restore(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.strokeStyle = BR; g.lineWidth = 2; g.stroke();
+    stepsEl.textContent = M.steps ? "خطوات: " + an(M.steps) : "";
+  };
+  const move = (dx, dy) => {
+    if (M.won) return; const [x, y] = M.p, v = M.walls[y][x];
+    if ((dy < 0 && v & 1) || (dx > 0 && v & 2) || (dy > 0 && v & 4) || (dx < 0 && v & 8)) return;
+    M.p = [x + dx, y + dy]; M.steps++; if (!M.trail.includes(M.p + "")) M.trail.push(M.p + ""); SFX.tap();
+    if (M.p[0] === 0 && M.p[1] === M.walls.length - 1) { M.won = true; save(); const n = redraw(el); done(n ? $(".mzbox", n) : el, 18); return; }
+    save(); draw();
+  };
+  $(".dpad", el).addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; ctx(); const [a, c] = b.dataset.m.split(",").map(Number); move(a, c); });
+  cv.addEventListener("keydown", e => { const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); move(...m); } });
+  let sw = null;
+  cv.addEventListener("pointerdown", e => { ctx(); sw = [e.clientX, e.clientY]; try { cv.setPointerCapture(e.pointerId); } catch {} });
+  cv.addEventListener("pointermove", e => { if (!sw) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1], step = cv.clientWidth / M.walls[0].length * .75;
+    if (Math.abs(dx) > step || Math.abs(dy) > step) { if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1, 0); else move(0, dy > 0 ? 1 : -1); sw = [e.clientX, e.clientY]; } });
+  const up = () => { sw = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  $("[data-new]", el).onclick = () => { ctx(); SFX.tap(); const w = genWalls(M.walls[0].length, M.walls.length); S.maze = { walls: w, p: [w[0].length - 1, 0], trail: [[w[0].length - 1, 0] + ""], steps: 0, won: false, sol: false }; save(); redraw(el); progress(); };
+  faceImg.addEventListener("load", draw, { once: true });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!cv.isConnected) { ro.disconnect(); return; } draw(); }); ro.observe(box); }
+  requestAnimationFrame(draw);
+};
+
+/* 4: weather */
+const sun = (x, y) => `<circle cx="${x}" cy="${y}" r="11" fill="${APR}"/><g stroke="${APR}" stroke-width="3" stroke-linecap="round">${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<path d="M${(x + 15 * Math.cos(a)).toFixed(1)} ${(y + 15 * Math.sin(a)).toFixed(1)}L${(x + 21 * Math.cos(a)).toFixed(1)} ${(y + 21 * Math.sin(a)).toFixed(1)}"/>`; }).join("")}</g>`;
+const cloud = (x, y, c = "#fff") => `<path d="M${x - 18} ${y + 8}a9 9 0 0 1 3-16 12 12 0 0 1 22-4 9 9 0 0 1 11 20z" fill="${c}" stroke="${BR}" stroke-width="2.2" stroke-linejoin="round"/>`;
+const rain = (x, y) => [-10, 0, 10].map(dx => `<path d="M${x + dx} ${y}q-2 5 0 7 2-2 0-7z" fill="#6FA0C8" stroke="#6FA0C8" stroke-width="2"/>`).join("");
+const bolt = (x, y) => `<path d="M${x} ${y}l-6 10h6l-4 10 12-14h-7l4-6z" fill="#F2C94C" stroke="${BRD}" stroke-width="1.2" stroke-linejoin="round"/>`;
+const rainbow = (x, y) => ["#E57373", APR, "#F2C94C", "#81B37A", "#6FA0C8"].map((c, i) => `<path d="M${x - 24 + i * 3.4} ${y}a${24 - i * 3.4} ${24 - i * 3.4} 0 0 1 ${48 - i * 6.8} 0" fill="none" stroke="${c}" stroke-width="3.4"/>`).join("");
+const SPOTS = [[60, 55, sun(60, 50), "فرحان", "فرحانة"], [165, 55, sun(152, 44) + cloud(172, 54), "منيح", "منيحة"], [270, 55, rainbow(270, 62), "متحمّس", "متحمّسة"],
+  [60, 140, cloud(60, 134, "#EDE6E8"), "تعبان", "تعبانة"], [165, 140, cloud(165, 128, "#D9D2D6") + rain(165, 146), "زعلان", "زعلانة"], [270, 140, cloud(270, 128, "#B9B0B5") + bolt(268, 140), "معصّب", "معصّبة"]];
+const spotName = i => gx(SPOTS[i][3], SPOTS[i][4]);
+HTML.weather = d => `<div class="pc">${head(d, gx("نشرة الطقس: كيف حاسس اليوم؟", "نشرة الطقس: كيف حاسّة اليوم؟"), gx("اختار الطقس اللي بيشبه قلبك", "اختاري الطقس اللي بيشبه قلبك"))}
+  <div class="grow1"><svg class="wmap" viewBox="0 0 330 200" role="group" aria-label="خريطة الطقس">
+  <path d="M18 30q40-26 100-10t110-4 88 20q18 50 0 90t-30 56q-70 22-150 8T20 168q-16-60-2-138z" fill="#EEF4EA" stroke="#C9D8C2" stroke-width="2" stroke-dasharray="5 4"/>
+  ${SPOTS.map(([x, y, art], i) => `<g class="sp" data-w="${i}" tabindex="0" role="button" aria-pressed="${S.w === i}" aria-label="${spotName(i)}"><rect class="bg" x="${x - 44}" y="${y - 30}" width="88" height="80" rx="18" fill="transparent"/>${art}<text x="${x}" y="${y + 42}" class="wl">${spotName(i)}</text>${S.w === i ? `<ellipse class="ring" cx="${x}" cy="${y + 10}" rx="44" ry="38" transform="rotate(-6 ${x} ${y + 10})"/>` : ""}</g>`).join("")}</svg></div>
+  <p class="ask">${S.w >= 0 ? `طقسي اليوم ${spotName(S.w)}… لأنّ:` : "طقسي اليوم … لأنّ:"}</p>${ta("weather", 2, "ليش")}</div>`;
+WIRE.weather = el => {
+  const pick = g => { if (!g) return; ctx(); const first = S.w < 0; S.w = +g.dataset.w; save(); SFX.tap(); const n = redraw(el); if (first && n) done($(".wmap", n), 8); };
+  $(".wmap", el).addEventListener("click", e => pick(e.target.closest("[data-w]")));
+  $(".wmap", el).addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e.target.closest("[data-w]")); } });
+};
+
+/* 5: word search, 8 by 8 */
+let wsSel = null;
+HTML.words = d => {
+  const W = DATA.ws, fc = new Set(); W.placed.forEach(([w, cells], i) => { if (S.ws.includes(i)) cells.forEach(c => fc.add(c + "")); });
+  return `<div class="pc">${head(d, "الكلمات الضائعة", gx("دوّر على الكلمات بالشبكة: اضغط أوّل حرف وآخر حرف بالكلمة", "دوّري على الكلمات بالشبكة: اضغطي أوّل حرف وآخر حرف بالكلمة"))}
+  <div class="wsg" role="grid" aria-label="شبكة الحروف">${W.grid.map((row, r) => [...row].map((ch, c) => `<button data-rc="${r},${c}" class="${fc.has(r + "," + c) ? "f" : ""} ${wsSel && wsSel + "" === r + "," + c ? "sel" : ""}" aria-label="${ch}">${ch}</button>`).join("")).join("")}</div>
+  <ul class="chips">${W.placed.map(([w], i) => `<li class="${S.ws.includes(i) ? "f" : ""}">${w}</li>`).join("")}</ul>
+  ${S.ws.length === W.placed.length ? hab("لقيت كل الكلمات! ⭐") : ""}</div>`;
+};
+WIRE.words = el => $(".wsg", el).addEventListener("click", e => {
+  const b = e.target.closest("[data-rc]"); if (!b) return; ctx();
+  const rc = b.dataset.rc.split(",").map(Number);
+  if (!wsSel) { wsSel = rc; SFX.tap(); redraw(el); return; }
+  const [r1, c1] = wsSel, [r2, c2] = rc; wsSel = null;
+  const cells = [];
+  if (r1 === r2) { for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) cells.push(r1 + "," + c); }
+  else if (c1 === c2) { for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) cells.push(r + "," + c1); }
+  const i = DATA.ws.placed.findIndex(([w, cs]) => cs.length === cells.length && cs.every(c => cells.includes(c + "")));
+  if (i >= 0 && !S.ws.includes(i)) { S.ws.push(i); save(); const n = redraw(el); if (S.ws.length === DATA.ws.placed.length) done($(".wsg", n), 18); else { SFX.heart(); progress(); } return; }
+  redraw(el);
+});
+
+/* 6: which shadow is Habbouk's? only the right answer gets a mark */
+const SHADOWS = [["sh-nocrown.webp", "أ"], ["sh-mirror.webp", "ب"], ["sh-ok.webp", "ت"], ["sh-other.webp", "ث"]], SH_OK = 2;
+let shTries = 0;
+HTML.shadow = d => `<div class="pc">${head(d, "مين ظل حبّوك الصح؟", gx("قارن بالتاج والجناح، واختار الظل اللي بيشبه حبّوك تماماً", "قارني بالتاج والجناح، واختاري الظل اللي بيشبه حبّوك تماماً"))}
+  <div class="grow1 shw"><div class="who"><img src="img/prince.webp" alt="حبّوك الأمير"></div>
+  <div class="opts4">${SHADOWS.map(([src, l], i) => `<button data-sh="${i}" class="${S.sh === SH_OK && i === SH_OK ? "right" : ""}" aria-label="الظل ${l}"><img src="img/${src}" alt=""><span class="lt">${l}</span></button>`).join("")}</div></div>
+  ${S.sh === SH_OK ? hab("صح! هاد ظلّي، بالتاج والجناح 👑", "") : shTries ? `<p class="hint">${gx("دقّق منيح بالتاج والجناح 👀", "دقّقي منيح بالتاج والجناح 👀")}</p>` : `<p class="hint">&nbsp;</p>`}</div>`;
+WIRE.shadow = el => $(".opts4", el).addEventListener("click", e => {
+  const b = e.target.closest("[data-sh]"); if (!b || S.sh === SH_OK) return; ctx();
+  if (+b.dataset.sh === SH_OK) { S.sh = SH_OK; save(); const n = redraw(el); done($(".right", n) || n, 16); }
+  else { shTries++; SFX.soft(); const h = $(".hint", el); if (h) h.textContent = gx("دقّق منيح بالتاج والجناح 👀", "دقّقي منيح بالتاج والجناح 👀"); }
+});
+
+/* 7: spot six differences between Habbouk's two pictures (the same 1536 by 1024 frame) */
+const DIFF = [
+  { n: "الجناح الوردي", at: [[840, 700, 115], [905, 830, 80], [350, 800, 60]] },
+  { n: "إبزيم الحزام", at: [[540, 632, 60]] },
+  { n: "التيجان على الأعلام", at: [[1250, 222, 75], [1440, 358, 65], [1078, 386, 45]] },
+  { n: "حلقة الباب", at: [[1200, 828, 65]] },
+  { n: "غيمة فوق القلعة", at: [[1380, 100, 125]] },
+  { n: "غيمة تحت", at: [[205, 600, 125]] },
+];
+const PICS = ["img/prince-castle.webp", "img/prince-cape.webp"];
+HTML.diff = d => {
+  const ring = i => { const [x, y, r] = DIFF[i].at[0]; return `<circle class="fc" cx="${x}" cy="${y}" r="${r}"/>`; };
+  return `<div class="pc">${head(d, `أوجد ${an(DIFF.length)} فروق`, gx("قارن بين صورتين حبّوك، واضغط على الفرق بأيّ صورة", "قارني بين صورتين حبّوك، واضغطي على الفرق بأيّ صورة"))}
+  <div class="grow1 diffs">${PICS.map((src, v) => `<svg viewBox="0 0 1536 1024" data-sc aria-label="صورة حبّوك ${v ? "التانية" : "الأولى"}"><image href="${src}" width="1536" height="1024"/><rect class="frm" x="3" y="3" width="1530" height="1018" rx="40"/>${S.diff.map(ring).join("")}</svg>`).join("")}</div>
+  <div class="found">لقيت: ${DIFF.map((_, i) => `<i class="${i < S.diff.length ? "on" : ""}"></i>`).join("")}</div>
+  ${S.diff.length === DIFF.length ? hab(gx("كلّهم! عيونك عيون صقر 🦅", "كلّهم! عيونك عيون صقر 🦅")) : ""}</div>`;
+};
+WIRE.diff = el => $$("[data-sc]", el).forEach(sv => sv.addEventListener("click", e => {
+  const r = sv.getBoundingClientRect(), k = Math.min(r.width / 1536, r.height / 1024); if (!k) return;
+  const x = (e.clientX - r.left - (r.width - 1536 * k) / 2) / k, y = (e.clientY - r.top - (r.height - 1024 * k) / 2) / k;
+  const i = DIFF.findIndex(f => f.at.some(([cx, cy, rr]) => Math.hypot(x - cx, y - cy) <= rr + 30));
+  if (i < 0 || S.diff.includes(i)) return; ctx();
+  S.diff.push(i); save(); const n = redraw(el);
+  if (S.diff.length === DIFF.length) done($(".diffs", n), 18); else { SFX.heart(); progress(); }
+}));
+
+/* 8: "this is not a circle!" every shape becomes something new; any idea is right */
+const SPIRAL = (() => { let d = ""; for (let k = 0; k <= 64; k++) { const a = k / 64 * Math.PI * 5.2, r = 2 + a * 1.35; d += (k ? "L" : "M") + (50 + r * Math.cos(a)).toFixed(1) + " " + (50 + r * Math.sin(a)).toFixed(1); } return d; })();
+const ZZ = "M14 60L26 38L38 60L50 38L62 60L74 38L86 60";
+const SHAPES = [
+  { name: "دائرة", base: `<circle cx="50" cy="50" r="22"/>`, ideas: [
+    ["شمس", `<circle cx="50" cy="50" r="22" fill="#F2C94C"/><g stroke="${APR}" stroke-width="4" stroke-linecap="round">${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<path d="M${(50 + 28 * Math.cos(a)).toFixed(1)} ${(50 + 28 * Math.sin(a)).toFixed(1)}L${(50 + 38 * Math.cos(a)).toFixed(1)} ${(50 + 38 * Math.sin(a)).toFixed(1)}"/>`; }).join("")}</g>`,
+      `<circle cx="43" cy="46" r="2.6" fill="${BRD}"/><circle cx="57" cy="46" r="2.6" fill="${BRD}"/><path d="M42 56q8 7 16 0" stroke="${BRD}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`],
+    ["وجه حبّوك", `<circle cx="50" cy="50" r="22" fill="#FDE3D3"/>`,
+      `<path d="M30 42q4-20 20-20t20 20q-6-8-12-6-4-6-10-2-8-2-18 8z" fill="#6B3F2A"/><path d="M40 24l3-9 5 6 3-8 3 8 5-6 2 9z" fill="${GOLD}" stroke="${BRD}" stroke-width="1"/><circle cx="43" cy="50" r="2.6" fill="${BRD}"/><circle cx="57" cy="50" r="2.6" fill="${BRD}"/><circle cx="38" cy="58" r="3.5" fill="#F4A3B5" opacity=".7"/><circle cx="62" cy="58" r="3.5" fill="#F4A3B5" opacity=".7"/><path d="M44 60q6 5 12 0" stroke="${BRD}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`],
+    ["بالون", `<circle cx="50" cy="50" r="22" fill="#E07A96"/>`,
+      `<path d="M47 75l3-3 3 3z" fill="#E07A96" stroke="${BR}" stroke-width="1.5" stroke-linejoin="round"/><path d="M50 75q-6 7 0 12t0 10" stroke="${BR}" stroke-width="1.8" fill="none"/><ellipse cx="42" cy="41" rx="4" ry="7" fill="#fff" opacity=".55" transform="rotate(30 42 41)"/>`]] },
+  { name: "زيكزاك", base: `<path d="${ZZ}"/>`, ideas: [
+    ["تاج", `<path d="${ZZ}L86 76H14Z" fill="${GOLD}"/>`, `<path d="M14 76H86" stroke="${BR}" stroke-width="3"/><circle cx="32" cy="68" r="3.6" fill="#C0392B"/><circle cx="50" cy="68" r="4.2" fill="#6FA0C8"/><circle cx="68" cy="68" r="3.6" fill="${LEAF}"/>${[26, 50, 74].map(x => `<circle cx="${x}" cy="35" r="3" fill="#fff" stroke="${BR}" stroke-width="1.5"/>`).join("")}`],
+    ["جبال", `<path d="${ZZ}Z" fill="#9DB59A"/><circle cx="84" cy="20" r="7" fill="#F2C94C"/>`, `${[26, 50, 74].map(x => `<path d="M${x - 5} 47L${x} 38L${x + 5} 47q-2.5 2-5 0q-2.5 2-5 0z" fill="#fff"/>`).join("")}<path d="M8 60H92" stroke="${LEAF}" stroke-width="3" stroke-linecap="round"/>`],
+    ["عشب وورد", `<path d="${ZZ}L86 72H14Z" fill="#81B37A"/>`, `${[26, 50, 74].map((x, k) => `<path d="M${x} 38V24" stroke="${LEAF}" stroke-width="2.4"/><circle cx="${x}" cy="20" r="5.5" fill="${["#E07A96", "#F2C94C", "#6FA0C8"][k]}"/><circle cx="${x}" cy="20" r="2" fill="#fff"/>`).join("")}`]] },
+  { name: "مثلّث", base: `<path d="M50 22L80 72H20Z"/>`, ideas: [
+    ["شجرة", `<rect x="45" y="72" width="10" height="16" fill="#8A5A3C"/><path d="M50 22L80 72H20Z" fill="${LEAF}"/>`, `<path d="M50 12l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6-5-2.9-5 2.9 1.2-5.6-4.2-3.8 5.6-.6z" fill="#F2C94C"/><circle cx="42" cy="54" r="3" fill="#C0392B"/><circle cx="58" cy="62" r="3" fill="#F2C94C"/><circle cx="52" cy="42" r="3" fill="#E07A96"/>`],
+    ["خيمة", `<path d="M50 22L80 72H20Z" fill="${ROSE}"/>`, `<path d="M50 40L41 72H59Z" fill="${BR}" opacity=".85"/><path d="M50 22V8" stroke="${BRD}" stroke-width="2"/><path d="M50 8L62 12L50 16Z" fill="#C0392B"/><path d="M35 47L65 47" stroke="#fff" stroke-width="3" opacity=".7"/>`],
+    ["بيت", `<rect x="27" y="72" width="46" height="22" fill="#FFF3E6" stroke="${BR}" stroke-width="2.5"/><path d="M50 22L80 72H20Z" fill="#C0392B"/>`, `<rect x="45" y="80" width="10" height="14" fill="${BR}"/><rect x="31" y="77" width="9" height="8" fill="${SKY}" stroke="${BR}" stroke-width="1.5"/><rect x="60" y="77" width="9" height="8" fill="${SKY}" stroke="${BR}" stroke-width="1.5"/><circle cx="50" cy="56" r="5" fill="#fff" stroke="${BR}" stroke-width="1.5"/>`]] },
+  { name: "حلزون", base: `<path d="${SPIRAL}"/>`, ideas: [
+    ["بزّاقة", `<ellipse cx="50" cy="80" rx="40" ry="7" fill="#DCE7D8" stroke="${LEAF}" stroke-width="2"/><circle cx="50" cy="50" r="27" fill="${APR}"/>`, `<circle cx="88" cy="72" r="6" fill="#DCE7D8" stroke="${LEAF}" stroke-width="2"/><path d="M86 66L82 55M90 66L94 55" stroke="${LEAF}" stroke-width="2"/><circle cx="82" cy="54" r="2.2" fill="${LEAF}"/><circle cx="94" cy="54" r="2.2" fill="${LEAF}"/><circle cx="89" cy="71" r="1.4" fill="${BRD}"/>`],
+    ["وردة", `<path d="M50 76V98" stroke="${LEAF}" stroke-width="3.5"/><path d="M50 90c-12 0-14-9-14-9 12 0 14 9 14 9z" fill="${LEAF}"/><circle cx="50" cy="50" r="27" fill="#E07A96"/>`, ""],
+    ["مصّاصة", `<rect x="47.5" y="76" width="5" height="22" rx="2" fill="#fff" stroke="${BR}" stroke-width="1.5"/><circle cx="50" cy="50" r="27" fill="${ROSE}"/>`, `<path d="M38 80l24 0" stroke="#fff" stroke-width="0"/>`]] },
+];
+let shapeOpen = -1, hintOn = false, pen = "#771427";
+const PENS = ["#771427", "#E07A96", "#D9A93C", "#4F7A4A", "#6FA0C8", "#8A5A3C"];
+const strokes = i => (S.draw[i] || []).map(s => `<path d="M${s.p.replace(/^(\S+ \S+)/, "$1L")}" stroke="${s.c}" class="ink"/>`).join("");
+const shapeName = i => { const v = S.shape[i]; return typeof v === "string" ? v.trim() : ""; };
+const ideaSVG = (i, k) => { const s = SHAPES[i], x = s.ideas[k]; return `<svg viewBox="0 0 100 100" aria-hidden="true">${x[1]}<g class="base">${s.base}</g>${x[2]}</svg>`; };
+HTML.shape = d => {
+  if (shapeOpen < 0) return `<div class="pc">${head(d, "حبّوك بيقول: هاد مو دائرة!", gx("اختار شكل، وكمّله بإصبعك ليصير شي جديد", "اختاري شكل، وكمّليه بإصبعك ليصير شي جديد"))}
+  <div class="grow1 shp">${SHAPES.map((s, i) => { const has = (S.draw[i] || []).length, nm2 = shapeName(i);
+    return `<button data-s="${i}" aria-label="كمّل شكل ${s.name}"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="base dash">${s.base}</g>${strokes(i)}</svg><span class="lb">${has ? `هاد صار: <b>${nm2 ? esc(nm2) : "…"}</b>` : `هاد مو ${s.name}! ✏️`}</span></button>`; }).join("")}</div></div>`;
+  const i = shapeOpen, s = SHAPES[i];
+  return `<div class="pc">${head(d, `هاد مو ${s.name}!`, gx(`كمّل ال${s.name} بإصبعك، وخلّيه يصير شي جديد`, `كمّلي ال${s.name} بإصبعك، وخلّيه يصير شي جديد`))}
+  <div class="grow1 dbox"><svg class="draw" data-nodrag viewBox="0 0 100 100" aria-label="لوح الرسم"><rect width="100" height="100" fill="#fff"/><g class="base dash">${s.base}</g><g class="strokes">${strokes(i)}</g></svg></div>
+  <div class="dtools" data-nodrag>${PENS.map(c => `<button class="pen ${c === pen ? "on" : ""}" data-pen="${c}" style="background:${c}" aria-label="لون"></button>`).join("")}
+    <button class="gh" data-undo>↶ رجّع</button><button class="gh" data-wipe>امسح</button></div>
+  ${hintOn ? `<div class="hints"><span class="hl">${gx("شو رأيك تخلّيه…", "شو رأيك تخلّيه…")}</span>${s.ideas.map((x, k) => `<figure>${ideaSVG(i, k)}<figcaption>${x[0]}</figcaption></figure>`).join("")}</div>`
+    : `<button class="gh hint-btn" data-hint>💡 ${gx("ما خطرلك شي؟ شوف أفكار", "ما خطرلك شي؟ شوفي أفكار")}</button>`}
+  <div class="lenrow"><label for="sn${d.i}">هاد صار:</label><input id="sn${d.i}" type="text" maxlength="20" data-name placeholder="شو رسمت؟" value="${esc(shapeName(i))}">
+  <button class="gh" data-close>✓ خلصت</button></div></div>`;
+};
+WIRE.shape = el => {
+  if (shapeOpen < 0) { $(".shp", el).addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (!b) return; ctx(); SFX.tap(); shapeOpen = +b.dataset.s; hintOn = false; redraw(el); }); return; }
+  const i = shapeOpen, sv = $("svg.draw", el), g = $(".strokes", sv);
+  let cur = null, pts = [];
+  const pt = e => { const r = sv.getBoundingClientRect(), k = Math.min(r.width, r.height) / 100 || 1;
+    return [((e.clientX - r.left - (r.width - 100 * k) / 2) / k).toFixed(1), ((e.clientY - r.top - (r.height - 100 * k) / 2) / k).toFixed(1)]; };
+  sv.addEventListener("pointerdown", e => { e.preventDefault(); ctx(); try { sv.setPointerCapture(e.pointerId); } catch {}
+    pts = [pt(e)]; cur = document.createElementNS("http://www.w3.org/2000/svg", "path"); cur.setAttribute("class", "ink"); cur.setAttribute("stroke", pen);
+    cur.setAttribute("d", `M${pts[0].join(" ")}l.1 .1`); g.appendChild(cur); });
+  sv.addEventListener("pointermove", e => { if (!cur) return; const p = pt(e), l = pts[pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < .8) return;
+    pts.push(p); cur.setAttribute("d", `M${pts[0].join(" ")}L${pts.slice(1).map(q => q.join(" ")).join(" ")}`); });
+  const end = () => { if (!cur) return; cur = null; if (pts.length === 1) pts.push([(+pts[0][0] + .1).toFixed(1), (+pts[0][1] + .1).toFixed(1)]);
+    const was = DONE.shape(); (S.draw[i] = S.draw[i] || []).push({ c: pen, p: pts.map(q => q.join(" ")).join(" ") }); save(); pts = [];
+    if (!was && DONE.shape()) done(sv, 16); else progress(); };
+  sv.addEventListener("pointerup", end); sv.addEventListener("pointercancel", end);
+  $(".dtools", el).addEventListener("click", e => {
+    const p = e.target.closest("[data-pen]");
+    if (p) { pen = p.dataset.pen; SFX.tap(); $$("[data-pen]", el).forEach(x => x.classList.toggle("on", x === p)); return; }
+    if (e.target.closest("[data-undo]")) { (S.draw[i] || []).pop(); save(); SFX.soft(); g.innerHTML = strokes(i); progress(); return; }
+    if (e.target.closest("[data-wipe]")) { S.draw[i] = []; save(); SFX.soft(); g.innerHTML = ""; progress(); }
+  });
+  const h = $("[data-hint]", el); if (h) h.onclick = () => { ctx(); SFX.tap(); hintOn = true; redraw(el); };
+  const nm2 = $("[data-name]", el); nm2.addEventListener("input", () => { S.shape[i] = nm2.value; save(); });
+  $("[data-close]", el).onclick = () => { ctx(); SFX.tap(); shapeOpen = -1; hintOn = false; const n = redraw(el); if ((S.draw[i] || []).length && n) sparkle($(`[data-s="${i}"]`, n), 8); };
+};
+
+/* 9: connect the dots: what is the gift? */
+const OUT = [[40, 150], [160, 150], [172, 50], [138, 95], [100, 30], [62, 95], [28, 50]], SEG = [2, 2, 1, 1, 1, 1, 2];
+const DOTS = []; OUT.forEach((p, i) => { const q = OUT[(i + 1) % OUT.length]; for (let k = 0; k < SEG[i]; k++) { const f = k / SEG[i]; DOTS.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]); } });
+const JEWELS = [[100, 122, 9], [66, 124, 6.5], [134, 124, 6.5]], JC = ["#C0392B", "#6FA0C8", "#4F7A4A", "#e07a96", "#771427"];
+HTML.dots = d => {
+  const n = DOTS.length, fin = S.dots > n, c = S.dots;
+  let s = "";
+  if (fin) s += `<path d="M${OUT.map(p => p.join(" ")).join("L")}z" fill="${GOLD}" opacity=".9"/>`;
+  s += JEWELS.map(([x, y, r], i) => `<circle class="jw" data-j="${i}" cx="${x}" cy="${y}" r="${r}" fill="${S.jw[i] || "none"}" stroke="${fin ? BRD : "#E7D9D7"}" stroke-width="2" ${fin ? "" : 'stroke-dasharray="3 4"'}/>`).join("");
+  if (c > 1) { const pts = DOTS.slice(0, Math.min(c, n)).concat(fin ? [DOTS[0]] : []); s += `<path d="M${pts.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L")}" fill="none" stroke="${BR}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }
+  s += DOTS.map(([x, y], i) => { const dx = x - 100, dy = y - 100, L = Math.hypot(dx, dy) || 1, lx = x + dx / L * 11, ly = y + dy / L * 11 + 3.5, nx = !fin && (i === c || (c === n && i === 0));
+    return `<g class="dp ${nx ? "nx" : ""}" data-d="${i}"><circle class="hit" cx="${x}" cy="${y}" r="12"/><circle class="v" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="${BR}"/><text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="dn">${an(i + 1)}</text></g>`; }).join("");
+  return `<div class="pc">${head(d, "صِل النقاط: شو الهدية؟", fin ? gx("طلعت الهدية تاج! زيّنه بالجواهر: اضغط عليها لتلوّنها", "طلعت الهدية تاج! زيّنيه بالجواهر: اضغطي عليها لتلوّنيها") : gx(`اضغط على الأرقام بالترتيب من ١ لـ ${an(n)}، وارجع للـ ١`, `اضغطي على الأرقام بالترتيب من ١ لـ ${an(n)}، وارجعي للـ ١`))}
+  <div class="grow1"><svg class="dots" viewBox="0 10 200 160" aria-label="صِل النقاط">${s}</svg></div>
+  <div class="row"><button class="gh" data-reset>من جديد</button></div></div>`;
+};
+WIRE.dots = el => {
+  $(".dots", el).addEventListener("click", e => {
+    const n = DOTS.length, j = e.target.closest("[data-j]");
+    if (j && S.dots > n) { ctx(); const k = +j.dataset.j, cur = JC.indexOf(S.jw[k]); S.jw[k] = JC[(cur + 1) % JC.length]; save(); SFX.tap(); redraw(el); return; }
+    const g = e.target.closest("[data-d]"); if (!g) return; const i = +g.dataset.d; ctx();
+    if (S.dots < n && i === S.dots) { S.dots++; SFX.tap(); save(); redraw(el); }
+    else if (S.dots === n && i === 0) { S.dots = n + 1; save(); const nn = redraw(el); done($(".dots", nn), 18); }
+  });
+  $("[data-reset]", el).onclick = () => { S.dots = 0; S.jw = {}; save(); SFX.soft(); redraw(el); progress(); };
+};
+
+/* 10: what comes next? */
+const PIC = { heart: `<path d="M12 21s-8-5-8-11a4.4 4.4 0 0 1 8-2.6A4.4 4.4 0 0 1 20 10c0 6-8 11-8 11z" fill="${BR}"/>`, star: `<path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.6L12 17.1l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z" fill="${APR}"/>`,
+  crown: `<path d="M3 18l1.5-10 5 5L12 5l2.5 8 5-5L21 18z" fill="${GOLD}" stroke="${BRD}" stroke-width="1.2" stroke-linejoin="round"/>`, leaf: `<path d="M12 21V11m0 4c-7 0-8-7-8-7 7 0 8 7 8 7zm0-3c6 0 7-7 7-7-6 0-7 7-7 7z" fill="${LEAF}" stroke="${LEAF}" stroke-width="1.6" stroke-linecap="round"/>`,
+  drop: '<path d="M12 3q7 9 7 12.5a7 7 0 0 1-14 0Q5 12 12 3z" fill="#6FA0C8"/>' };
+const PNAME = { heart: "قلب", star: "نجمة", crown: "تاج", leaf: "ورقة", drop: "نقطة ماء" }, PK_ = Object.keys(PIC), pic = n => `<svg viewBox="0 0 24 24">${PIC[n]}</svg>`;
+const PATS = [["heart", "star", "heart", "star", "heart", "star"], ["crown", "crown", "leaf", "crown", "crown", "leaf"], ["drop", "leaf", "star", "drop", "leaf", "star"]];
+let openPat = -1;
+HTML.pattern = d => `<div class="pc">${head(d, "شو اللي بعده؟", gx("اضغط على علامة السؤال واختار الشكل الناقص", "اضغطي على علامة السؤال واختاري الشكل الناقص"))}
+  <div class="grow1 pats">${PATS.map((p, r) => `<div class="prow">${p.slice(0, 5).map(x => `<div class="pbox" aria-label="${PNAME[x]}">${pic(x)}</div>`).join("")}${S.pat[r] ? `<div class="pbox ok" aria-label="صح: ${PNAME[p[5]]}">${pic(p[5])}</div>` : `<button class="pbox" data-p="${r}" aria-label="اختار الشكل الناقص">؟</button>`}</div>${openPat === r ? `<div class="popts">${PK_.map(k => `<button class="pbox" data-o="${r}" data-k="${k}" aria-label="${PNAME[k]}">${pic(k)}</button>`).join("")}</div>` : ""}`).join("")}
+  <h3 class="sect">${gx("وهلّق اعمل ترتيبك، وخلّي أهلك يحلّوه!", "وهلّق اعملي ترتيبك، وخلّي أهلك يحلّوه!")}</h3>
+  <div class="prow">${S.own.map((v, i) => `<button class="pbox" data-own="${i}" aria-label="مربّع ${an(i + 1)}">${v ? pic(PK_[v - 1]) : (i === 5 ? "؟" : "")}</button>`).join("")}</div>
+  <p class="hint">${gx("كل كبسة بتغيّر الشكل", "كل كبسة بتغيّر الشكل")}</p></div></div>`;
+WIRE.pattern = el => $(".pats", el).addEventListener("click", e => {
+  const p = e.target.closest("[data-p]"), o = e.target.closest("[data-o]"), w = e.target.closest("[data-own]");
+  if (p) { ctx(); SFX.tap(); openPat = +p.dataset.p; redraw(el); return; }
+  if (o) { ctx(); const r = +o.dataset.o; if (o.dataset.k === PATS[r][5]) { S.pat[r] = 1; openPat = -1; save(); const n = redraw(el); if (S.pat.every(Boolean)) done($(".pats", n), 16); else { SFX.heart(); progress(); } } else SFX.soft(); return; }
+  if (w) { ctx(); const i = +w.dataset.own; S.own[i] = (S.own[i] + 1) % (PK_.length + 1); save(); SFX.tap(); redraw(el); }
+});
+
+/* 11: plant diary: a photo and a length for each of 14 days */
+const lens = () => Array.from({ length: 14 }, (_, i) => parseFloat(S.len[i]) || 0);
+HTML.plant = d => {
+  const k = S.pday, ph = getPh("p" + k), v = lens(), mx = Math.max(...v, 1), last = [...v].reverse().find(x => x > 0);
+  return `<div class="pc">${head(d, "يومية نبتتي", gx("كل يوم صوّر نبتتك واكتب طولها", "كل يوم صوّري نبتتك واكتبي طولها"))}
+  <div class="days" role="tablist" aria-label="أيام النبتة">${Array.from({ length: 14 }, (_, i) => `<button role="tab" aria-selected="${i === k}" data-day="${i}" class="${i === k ? "on" : ""} ${getPh("p" + i) || S.len[i] ? "has" : ""}">${an(i + 1)}</button>`).join("")}</div>
+  <div class="photo ${ph ? "" : "empty"}">${ph ? `<img class="ph" src="${ph}" alt="نبتتي باليوم ${an(k + 1)}"><label class="gh chg" data-nodrag><input type="file" accept="image/*" data-ph="p${k}" style="position:absolute;width:1px;height:1px;opacity:0">غيّر الصورة</label><span class="cap">نبتتي: اليوم ${an(k + 1)}</span>`
+    : upload("p" + k, `صورة نبتتي: اليوم ${an(k + 1)}`, gx("اضغط لتصوّر نبتتك أو تختار صورتها", "اضغطي لتصوّري نبتتك أو تختاري صورتها"))}</div>
+  <div class="lenrow"><label for="len${d.i}">الطول اليوم:</label><input id="len${d.i}" inputmode="decimal" data-len value="${esc(S.len[k] || "")}"> سم</div>
+  <div class="chart" aria-label="طول النبتة كل يوم">${v.map((x, i) => `<i class="${i === k ? "on" : ""}" style="height:${(x / mx * 100).toFixed(1)}%"></i>`).join("")}</div>
+  <p class="ctext">${last ? `نبتتك صار طولها ${an(last)} سم 🌱` : "اكتب الطول تحت كل صورة، ورح يطلع الرسم البياني"}</p></div>`;
+};
+WIRE.plant = el => {
+  $(".days", el).addEventListener("click", e => { const b = e.target.closest("[data-day]"); if (!b) return; ctx(); SFX.tap(); S.pday = +b.dataset.day; save(); redraw(el); });
+  const inp = $("[data-len]", el);
+  inp.addEventListener("input", () => { S.len[S.pday] = inp.value.replace(/[٠-٩]/g, x => AR.indexOf(x)).replace(/[,٫]/, "."); save();
+    const v = lens(), mx = Math.max(...v, 1), last = [...v].reverse().find(x => x > 0);
+    $$(".chart i", el).forEach((b, i) => { b.style.height = (v[i] / mx * 100).toFixed(1) + "%"; });
+    $(".ctext", el).textContent = last ? `نبتتك صار طولها ${an(last)} سم 🌱` : "اكتب الطول تحت كل صورة، ورح يطلع الرسم البياني";
+    $(`[data-day="${S.pday}"]`, el).classList.toggle("has", !!(S.len[S.pday] || getPh("p" + S.pday))); progress(); });
+};
+
+/* 12: colouring by taps, no pen needed */
+const PAL = ["#771427", "#F3CAD6", "#D9A93C", "#4F7A4A", "#6FA0C8", "#F2B577", "#F2C94C", "#8a5a3c", "#BFD8EA", "#ffffff"];
+let pcol = PAL[0];
+function colourSVG() {
+  const F = S.fill;
+  const z = (id, dd) => `<path class="fz" data-z="${id}" d="${dd}" fill="${F[id] || "#fff"}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const zc = (id, cx, cy, r) => `<circle class="fz" data-z="${id}" cx="${cx}" cy="${cy}" r="${r}" fill="${F[id] || "#fff"}" stroke="${INK}" stroke-width="2.6"/>`;
+  let s = `<rect class="fz" data-z="sky" width="300" height="230" fill="${F.sky || "#fff"}"/><path class="fz" data-z="ground" d="M0 205q75-14 150 0t150 0V230H0z" fill="${F.ground || "#fff"}"/>`;
+  s += zc("sun", 255, 45, 22) + Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return `<path d="M${(255 + 28 * Math.cos(a)).toFixed(1)} ${(45 + 28 * Math.sin(a)).toFixed(1)}L${(255 + 38 * Math.cos(a)).toFixed(1)} ${(45 + 38 * Math.sin(a)).toFixed(1)}" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`; }).join("");
+  s += `<g pointer-events="none"><circle cx="248" cy="42" r="2" fill="${INK}"/><circle cx="262" cy="42" r="2" fill="${INK}"/><path d="M248 52q7 6 14 0" stroke="${INK}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>`;
+  s += z("cloud", "M30 60a12 12 0 0 1 20-10 14 14 0 0 1 26 4 10 10 0 0 1 4 18H34a10 10 0 0 1-4-12z");
+  s += `<path d="M0 205q75-14 150 0t150 0" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round" pointer-events="none"/><path d="M140 160q-30-30-48-36M170 160q24-30 46-38" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round" pointer-events="none"/>`;
+  s += z("stem", "M155 160V80") + z("leafL", "M155 140q-30-4-34-28 28 0 34 28z") + z("leafR", "M155 122q28-4 32-28-26 2-32 28z");
+  s += z("pot", "M105 205c-24 0-28-36 0-40 0-26 40-30 48-10 14-18 50-12 50 12 26 4 22 38 0 38z");
+  s += `<g pointer-events="none"><circle cx="138" cy="183" r="3.6" fill="${INK}"/><circle cx="172" cy="183" r="3.6" fill="${INK}"/><path d="M147 192q8 7 16 0" stroke="${INK}" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`;
+  const fl = (id, cx, cy, r) => Array.from({ length: 6 }, (_, i) => { const a = i * 2 * Math.PI / 6; return zc(id + "p" + i, (cx + r * 1.1 * Math.cos(a)).toFixed(1), (cy + r * 1.1 * Math.sin(a)).toFixed(1), (r * .75).toFixed(1)); }).join("") + zc(id + "c", cx, cy, (r * .7).toFixed(1));
+  s += fl("f1", 155, 70, 14) + fl("f2", 88, 120, 10) + fl("f3", 220, 118, 10);
+  s += z("crown", "M143 44l3-14 6 7 3-10 3 10 6-7 3 14z");
+  const bf = (id, tr) => `<g transform="${tr}">${z(id + "a", "M0 0c-14-16-26-6-18 6 6 8 18-6 18-6z")}${z(id + "b", "M0 0c14-16 26-6 18 6-6 8-18-6-18-6z")}<path d="M0-6v14" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" pointer-events="none"/></g>`;
+  return s + bf("b1", "translate(60 150) rotate(-12)") + bf("b2", "translate(240 160) rotate(10) scale(.8)");
+}
+HTML.colour = d => `<div class="pc">${head(d, "لوّن معي", gx("اختار لون، واضغط على أي جزء بالرسمة", "اختاري لون، واضغطي على أي جزء بالرسمة"))}
+  <div class="grow1"><svg class="colour" viewBox="0 0 300 230" aria-label="رسمة للتلوين">${colourSVG()}</svg></div>
+  <div class="pal">${PAL.map(c => `<button data-pc="${c}" class="${c === pcol ? "on" : ""}" style="background:${c}" aria-label="لون"></button>`).join("")}<button class="gh" data-clear>امسح</button></div></div>`;
+WIRE.colour = el => {
+  $(".colour", el).addEventListener("click", e => { const z = e.target.closest("[data-z]"); if (!z) return; ctx(); const was = DONE.colour(); S.fill[z.dataset.z] = pcol; z.setAttribute("fill", pcol); save(); SFX.tap(); if (!was && DONE.colour()) progress(); });
+  $(".pal", el).addEventListener("click", e => { if (e.target.closest("[data-clear]")) { S.fill = {}; save(); SFX.soft(); redraw(el); progress(); return; }
+    const b = e.target.closest("[data-pc]"); if (!b) return; pcol = b.dataset.pc; SFX.tap(); $$("[data-pc]", el).forEach(x => x.classList.toggle("on", x === b)); });
+};
+
+/* 13: wanted: a 7-day challenge of hearts, and small ads */
+const daysDone = () => { let n = 0; for (let r = 0; r < 7; r++) if ((CFG.tracker_cols || []).some((c, k) => S.ticks[r + "-" + k])) n++; return n; };
+const certOn = () => daysDone() >= 7 || S.sealed;
+HTML.wanted = d => {
+  const n = daysDone(), cols = CFG.tracker_cols || [];
+  return `<div class="pc">${head(d, t(CFG.wanted_title))}
+  <div class="wanted"><p class="wb">${t(CFG.wanted_body)}</p>
+  <table class="tracker"><thead><tr><th></th>${Array.from({ length: 7 }, (_, r) => `<th>${an(r + 1)}</th>`).join("")}</tr></thead><tbody>
+  ${cols.map((c, k) => `<tr><th class="habit">${t(c)}</th>${Array.from({ length: 7 }, (_, r) => { const on = !!S.ticks[r + "-" + k]; return `<td><button class="heart ${on ? "on" : ""}" data-t="${r}-${k}" aria-pressed="${on}" aria-label="اليوم ${an(r + 1)}: ${t(c)}">${ICON.heart}</button></td>`; }).join("")}</tr>`).join("")}
+  <tr><td></td>${Array.from({ length: 7 }, (_, r) => `<td class="daystar">${cols.some((c, k) => S.ticks[r + "-" + k]) ? "★" : ""}</td>`).join("")}</tr></tbody></table>
+  <div class="tbar"><i style="width:${(n / 7 * 100).toFixed(0)}%"></i></div>
+  <p class="tnote">${n >= 7 ? "خلصت السبع أيام! شهادتك صارت مختومة بالصفحة الجاية 🏆" : `${gx("لوّن قلب كل مرّة بتعملها", "لوّني قلب كل مرّة بتعمليها")}. أيام مكتملة: ${an(n)} من ٧`}</p></div></div>`;
+};
+WIRE.wanted = el => $(".tracker", el).addEventListener("click", e => {
+  const b = e.target.closest("[data-t]"); if (!b) return; ctx(); const k = b.dataset.t, before = daysDone();
+  if (S.ticks[k]) { delete S.ticks[k]; SFX.soft(); } else { S.ticks[k] = 1; SFX.heart(); }
+  save(); const n = redraw(el); if (before < 7 && daysDone() >= 7) done($(".wanted", n), 22); else progress();
+});
+
+/* 14: the certificate, sealed when the week is done (or by the parents) */
+HTML.cert = d => {
+  const on = certOn();
+  return `<div class="pc">${head(d, "شهادة بطل الأسبوع")}
+  <div class="cert">${on ? `<div class="seal">مختومة<br>من حبّوك</div>` : ""}<img class="pr" src="img/prince.webp" alt="">
+  <span class="to">${gx("تُمنح هذه الشهادة للبطل", "تُمنح هذه الشهادة للبطلة")}</span><span class="cn">${esc(nm())}</span>
+  <span class="why">${t(CFG.certificate_reason)}</span><span class="tt">«${t(CFG.certificate_title)}»</span>
+  <div class="cstars ${on ? "on" : ""}">${ICON.star + ICON.star + ICON.star}</div></div>
+  <p class="cnote">${on ? `مبروك! صوّروا الشهادة وعلّقوها بغرفة ${gx("البطل", "البطلة")} 📸` : "الشهادة بتنختم بعد ما يخلص تحدّي الأسبوع."}</p>
+  ${on ? "" : `<div class="row"><button class="gh" data-seal>ختم الشهادة الآن (للأهل)</button></div>`}</div>`;
+};
+WIRE.cert = el => { const b = $("[data-seal]", el); if (b) b.onclick = () => { ctx(); S.sealed = true; save(); const n = redraw(el); const s = n && $(".seal", n); if (s) s.classList.add("pop"); done(s || n, 22); }; };
+
+/* 15: what did I learn today, and how do I feel */
+const FEEL = [["فرحان", "فرحانة", "M12 24q8 8 16 0"], ["عادي", "عادية", "M13 26h14"], ["زعلان", "زعلانة", "M12 28q8-7 16 0"]];
+HTML.learn = d => `<div class="pc">${head(d, "شو تعلّمت اليوم؟", `<span class="val">قيمة القصة: ${esc(CFG.value || "")}</span>`)}
+  ${ta("learn", 5, "شو تعلّمت اليوم", gx("اكتب هون شو تعلّمت من القصة…", "اكتبي هون شو تعلّمتي من القصة…"))}
+  <h3 class="sect">${gx("وكيف حاسس هلّق؟", "وكيف حاسّة هلّق؟")}</h3>
+  <div class="feel">${FEEL.map(([b, g, p], i) => `<button data-f="${i}" class="${S.feel === i ? "on" : ""}" aria-pressed="${S.feel === i}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff" stroke="${BR}" stroke-width="2.2"/><circle cx="14" cy="16" r="2" fill="${BR}"/><circle cx="26" cy="16" r="2" fill="${BR}"/><path d="${p}" stroke="${BR}" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>${gx(b, g)}</button>`).join("")}</div>
+  ${hab(gx("شكراً لأنك قريت جريدتي يا ", "شكراً لأنك قريتي جريدتي يا ") + esc(nm()) + " 💛")}</div>`;
+WIRE.learn = el => $(".feel", el).addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; ctx(); SFX.tap(); S.feel = +b.dataset.f; save(); redraw(el); progress(); });
+
+/* 16: the parents' page: talk after reading, a tip, and the newspaper's tools */
+HTML.parents = d => `<div class="pc">${head(d, "صفحة الأهل: نتحاور بعد القراءة")}
+  <ol class="pq">${(CFG.parent_questions || []).map((q, i) => `<li><label><input type="checkbox" data-pq="${i}" ${S.pq[i] ? "checked" : ""}><span>${t(q)}</span></label></li>`).join("")}</ol>
+  <div class="tip"><b>نصيحة حبكة</b> <span class="val">${esc(CFG.value || "")}</span><p>${t(CFG.parent_tip)}</p><p>صوّروا جريدة طفلكم وابعتولنا ياها! يمكن تلهمنا قصة حبكة الجاية 💌</p></div>
+  <h3 class="sect">أدوات الجريدة</h3>
+  <div class="tools"><button class="gh" data-sol>حل المتاهة</button><button class="gh" data-wsall>أظهر الكلمات</button>
+  ${SERVED ? "" : `<label class="gh" data-nodrag><input type="file" accept=".json,application/json" data-cfg>حمّل ملف قصة تانية</label>`}
+  ${LS.raw("hn-cfg") ? `<button class="gh" data-def>رجوع لجريدة ${esc(DEF.name)}</button>` : ""}<button class="gh" data-clear>امسح شغل هالعدد</button></div></div>`;
+WIRE.parents = el => {
+  $(".pq", el).addEventListener("change", e => { const i = e.target.dataset.pq; if (i == null) return; S.pq[i] = e.target.checked; save(); SFX.tap(); });
+  $("[data-sol]", el).onclick = () => { mazeState().sol = true; save(); SFX.tap(); say("الحل مرسوم بالمتاهة، بصفحة ٣"); };
+  $("[data-wsall]", el).onclick = () => { S.ws = DATA.ws.placed.map((_, i) => i); save(); SFX.tap(); progress(); say("الكلمات ملوّنة بصفحة ٥"); };
+  const cf = $("[data-cfg]", el); if (cf) cf.addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
+    rd.onload = () => { try { const j = JSON.parse(rd.result); if (!j || typeof j !== "object" || typeof j.headline !== "string" || typeof j.name !== "string") throw 0;
+      LS.set("hn-cfg", j); useCfg(Object.assign({}, DEF, j)); say("انحمّلت جريدة " + j.name); } catch { say("هالملف ما بيشبه ملف جريدة حبّوك"); } };
+    rd.readAsText(f); e.target.value = ""; });
+  const df = $("[data-def]", el); if (df) df.onclick = () => { LS.del("hn-cfg"); useCfg(Object.assign({}, DEF)); say("رجعنا لجريدة " + DEF.name); };
+  const cl = $("[data-clear]", el);
+  cl.onclick = () => { ctx(); if (!cl.dataset.sure) { cl.dataset.sure = 1; cl.textContent = "متأكدين؟ اضغطوا كمان مرّة"; cl.classList.add("sure"); SFX.soft(); return; }
+    wipe(); say("انمسح الشغل، جريدة جديدة"); toWelcome(); };
+};
+function wipe() { LS.del(KEY()); PHOTO_IDS.forEach(id => LS.del(PK(id))); const snd = S.sound; S = Object.assign(blank(), { sound: snd }); save(); }
+function useCfg(c) { CFG = c; loadS(); applyName(); buildViews(); idx = Math.min(idx, VIEWS.length - 1); show(); }
+function applyName() { document.title = "جريدة حبّوك: " + T(CFG.story_title); }
+
+/* ---------- showing a position ---------- */
+function setSlot(slot, el) { slot.replaceChildren(); if (el) { slot.appendChild(el); fitPage(el); } }
+function show() {
+  const v = VIEWS[idx];
+  if (MODE === "spread") { setSlot(slotR, v.r ? renderPage(v.r, "r") : null); setSlot(slotL, v.l ? renderPage(v.l, "l") : null); }
+  else { setSlot(slotR, null); setSlot(slotL, renderPage(v.s, "s")); }
+  book.classList.toggle("closed", MODE === "spread" && idx === 0);
+  after();
+}
+function after() {
+  S.at = posKey(); save(); progress(); syncPeel(); preload();
+  $("#prevBtn").disabled = false; $("#nextBtn").disabled = idx >= VIEWS.length - 1;
+}
+function fitPage(el) {
+  const pc = $(".pc", el), band = $(".band", el); if (!pc && !band) return;
+  el.style.removeProperty("--fs");
+  let fs = parseFloat(getComputedStyle(el).getPropertyValue("--fs")) || 18;
+  const over = () => (pc && pc.scrollHeight > pc.clientHeight + 1) || (band && band.offsetHeight > el.clientHeight * .5);
+  for (let i = 0; i < 10 && over() && fs > 11; i++) { fs -= 1; el.style.setProperty("--fs", fs + "px"); }
+}
+function preload() {
+  for (const v of [VIEWS[idx + 1], VIEWS[idx - 1]]) for (const d of viewPages(v)) {
+    const src = d.img || (d.p && d.p.img); if (src) { const i = new Image(); i.src = src; if (i.decode) i.decode().catch(() => {}); }
+  }
+}
+function syncPeel() {
+  const can = idx < VIEWS.length - 1 && !locked(VIEWS[idx]) && !F;
+  peel.classList.toggle("on", can);
+}
+
+/* ---------- the page turn ----------
+   The turning sheet is cut along the fold line. The part that has not turned yet stays on its side; the part that
+   has turned is shown as the back of the sheet (the next page), reflected over the fold, so it lies on top with
+   its own light and shadow. Arabic book: the spine is on the right of the left page, and going forward means
+   lifting the left page by its outer edge and laying it over the right page. */
+let F = null;
+const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+function clipPoly(poly, g) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], ga = g(a), gb = g(b);
+    if (ga >= 0) out.push(a);
+    if (ga * gb < 0) { const t = ga / (ga - gb); out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); }
+  }
+  return out;
+}
+const poly = pts => pts.length > 2 ? `polygon(${pts.map(p => `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`).join(",")})` : "polygon(0 0,0 0,0 0)";
+function bar(el, P, u, depth) {     // a shade strip that starts on the fold line and runs toward u
+  const D = Math.hypot(PW, PH) * 1.2, th = Math.atan2(-u.x, u.y);
+  el.style.width = 2 * D + "px"; el.style.height = depth + "px";
+  el.style.transform = `translate(${P.x}px,${P.y}px) rotate(${th}rad) translate(${-D}px,0)`;
+}
+function clampM(M, cy) {
+  const w = PW, h = PH, near = { x: w, y: cy }, far = { x: w, y: cy ? 0 : h };
+  const lim = (c, r) => { const v = sub(M, c), d = Math.hypot(v.x, v.y); if (d > r) M = { x: c.x + v.x * r / d, y: c.y + v.y * r / d }; };
+  lim(near, w); lim(far, Math.hypot(w, h));
+  return M;
+}
+function startFlip(dir) {
+  if (F) return null;
+  const target = idx + dir, tv = VIEWS[target]; if (!tv) return null;
+  let leaf, under = null, back, slot, spineRight = true, x0 = 0, fromEnd = false;
+  if (MODE === "spread") {
+    if (dir > 0) { slot = slotL; leaf = slotL.firstElementChild; under = tv.l ? renderPage(tv.l, "l") : null; back = renderPage(tv.r, "r"); }
+    else { slot = slotR; leaf = slotR.firstElementChild; spineRight = false; x0 = PW; under = tv.r ? renderPage(tv.r, "r") : null; back = renderPage(tv.l, "l"); }
+    if (!leaf) return null;
+  } else {
+    slot = slotL; back = document.createElement("div"); back.className = "page paper-back side-r";
+    if (dir > 0) { leaf = slotL.firstElementChild; under = renderPage(tv.s, "s"); }
+    else { under = slotL.firstElementChild; leaf = renderPage(tv.s, "s"); fromEnd = true; }
+  }
+  if (under && under !== leaf && !under.isConnected) slot.insertBefore(under, slot.firstChild);
+  if (!leaf.isConnected) slot.appendChild(leaf);
+  leaf.classList.add("leaf");
+  fx.style.left = x0 + "px";
+  fx.innerHTML = `<div class="clip sh-under"><div class="bar"></div></div><div class="clip sh-front"><div class="bar"></div></div><div class="flap"></div>`;
+  const flap = $(".flap", fx); flap.appendChild(back);
+  const backBar = document.createElement("div"); backBar.className = "bar"; back.appendChild(backBar);
+  [under, back].forEach(e => e && e._d && fitPage(e)); if (fromEnd) fitPage(leaf);
+  F = { dir, target, leaf, under, back, slot, spineRight, fromEnd, cy: PH, M: { x: 0, y: PH }, t: 0, last: null,
+    shU: $(".sh-under", fx), shF: $(".sh-front", fx), barU: $(".sh-under .bar", fx), barF: $(".sh-front .bar", fx), barB: backBar };
+  if (MODE === "spread" && idx === 0 && dir > 0) book.classList.remove("closed");
+  updateFlip(fromEnd ? pathM(1, PH) : { x: 0, y: PH }); F.last = null;
+  syncPeel(); rustle(true);
+  return F;
+}
+function pathM(t, cy) { const e = t; return { x: 2 * PW * e, y: cy + (cy ? -1 : 1) * .16 * PH * Math.sin(Math.PI * e) }; }
+function updateFlip(Mc, now = performance.now()) {
+  const w = PW, h = PH, f = F; Mc = clampM(Mc, f.cy);
+  if (f.last) { const dt = Math.max(1, now - f.last.t), dv = Math.hypot(Mc.x - f.last.M.x, Mc.y - f.last.M.y); f.speed = dv / w / dt * 1000; rustleSpeed(f.speed); }
+  f.last = { t: now, M: Mc }; f.M = Mc;
+  const C = { x: 0, y: f.cy }, v = sub(Mc, C), len = Math.hypot(v.x, v.y);
+  const rect = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+  if (len < .5) { f.leaf.style.clipPath = ""; f.back.style.clipPath = poly([]); f.shU.style.clipPath = f.shF.style.clipPath = poly([]); return; }
+  const P0 = { x: (C.x + Mc.x) / 2, y: (C.y + Mc.y) / 2 }, g = p => (p.x - P0.x) * v.x + (p.y - P0.y) * v.y;
+  let front = clipPoly(rect, g), folded = clipPoly(rect, p => -g(p));
+  let Pa = P0, va = v;
+  if (!f.spineRight) { const m = p => ({ x: w - p.x, y: p.y }); front = front.map(m); folded = folded.map(m); Pa = m(P0); va = { x: -v.x, y: v.y }; }
+  const n = { x: va.x / len, y: va.y / len };
+  // back of the sheet: content coordinates q -> sheet point (w - q.x, q.y) -> reflected over the fold
+  const A = [[1 - 2 * n.x * n.x, -2 * n.x * n.y], [-2 * n.x * n.y, 1 - 2 * n.y * n.y]];
+  const dotPn = Pa.x * n.x + Pa.y * n.y, t = { x: 2 * dotPn * n.x, y: 2 * dotPn * n.y };
+  const a = -A[0][0], b = -A[1][0], c = A[0][1], d = A[1][1], e = w * A[0][0] + t.x, ff = w * A[1][0] + t.y;
+  f.back.style.transform = `matrix(${a},${b},${c},${d},${e},${ff})`;
+  f.back.style.clipPath = poly(folded.map(p => ({ x: w - p.x, y: p.y })));
+  f.leaf.style.clipPath = poly(front);
+  const s = Math.min(1, Math.max(0, Mc.x / (2 * w)));
+  f.shU.style.clipPath = poly(folded); f.shF.style.clipPath = poly(front);
+  bar(f.barU, Pa, { x: -n.x, y: -n.y }, w * (.06 + .3 * (1 - s)));
+  f.barU.style.background = `linear-gradient(to bottom, rgba(45,20,25,${(.42 * (1 - s * .7)).toFixed(3)}), rgba(45,20,25,0))`;
+  bar(f.barF, Pa, n, w * .14);
+  f.barF.style.background = `linear-gradient(to bottom, rgba(45,20,25,${(.16 + .1 * Math.sin(Math.PI * s)).toFixed(3)}), rgba(45,20,25,0))`;
+  bar(f.barB, { x: w - Pa.x, y: Pa.y }, { x: n.x, y: -n.y }, w * .5);
+  f.barB.style.background = `linear-gradient(to bottom, rgba(45,20,25,.2) 0, rgba(255,255,255,.55) 9%, rgba(255,255,255,.12) 34%, rgba(255,255,255,0) 60%, rgba(45,20,25,${(.08 * (1 - s)).toFixed(3)}) 100%)`;
+}
+function animateTo(getM, ms, done) {
+  const t0 = performance.now();
+  const step = now => {
+    const k = Math.min(1, (now - t0) / ms);
+    updateFlip(getM(k), now);
+    if (k < 1) requestAnimationFrame(step); else done();
+  };
+  requestAnimationFrame(step);
+}
+const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+function finishFlip(complete) {
+  const f = F; rustle(false);
+  if (complete) {
+    SFX.land(); idx = f.target;
+    f.back.style.transform = ""; f.back.style.clipPath = ""; f.barB.remove();
+    if (MODE === "spread") {
+      f.leaf.remove();
+      const other = f.dir > 0 ? slotR : slotL; other.replaceChildren(f.back);
+    } else if (f.fromEnd) { if (f.under) f.under.remove(); f.leaf.style.clipPath = ""; f.leaf.classList.remove("leaf"); }
+    else f.leaf.remove();
+  } else {
+    if (f.under && f.under !== f.leaf) { if (!(MODE === "single" && f.fromEnd)) f.under.remove(); }
+    if (MODE === "single" && f.fromEnd) f.leaf.remove(); else { f.leaf.style.clipPath = ""; f.leaf.classList.remove("leaf"); }
+    if (MODE === "spread" && idx === 0) book.classList.add("closed");
+  }
+  fx.innerHTML = ""; F = null;
+  if (MODE === "spread") book.classList.toggle("closed", idx === 0);
+  after();
+  if (complete) { const h = $(".page .lead, .page h1, .page h2, .page .q, .page .line", book); if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); } }
+}
+/* a turn started by a button, the keyboard or a choice: the same sheet, moved along an arc */
+function autoFlip(dir) {
+  if (F) return;
+  if (dir > 0 && locked(VIEWS[idx])) { nudge(); return; }
+  if (dir < 0 && idx === 0) { toWelcome(); return; }
+  if (!VIEWS[idx + dir]) return;
+  if (reduced) { idx += dir; SFX.land(); show(); $(".book").classList.add("fade"); setTimeout(() => book.classList.remove("fade"), 500); return; }
+  if (!startFlip(dir)) return;
+  SFX.lift();
+  if (MODE === "single" && dir < 0) animateTo(k => pathM(1 - ease(k), PH), 900, () => finishFlip(true));
+  else animateTo(k => pathM(ease(k), PH), 900, () => finishFlip(true));
+}
+function jump(at) {
+  buildViews(); idx = findPos(at); book.classList.add("fade"); show(); setTimeout(() => book.classList.remove("fade"), 500);
+}
+
+/* ---------- dragging the sheet with a finger or the mouse ---------- */
+let G = null;
+const bookPt = e => { const r = book.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+book.addEventListener("pointerdown", e => {
+  if (F || e.button > 0 || e.target.closest("button, input, textarea, label, select, a, [data-nodrag]")) return;
+  ctx(); const p = bookPt(e);
+  G = { id: e.pointerId, sx: e.clientX, sy: e.clientY, onRight: MODE === "spread" && p.x > PW, y: p.y, started: false, hist: [] };
+});
+book.addEventListener("pointermove", e => {
+  if (!G || e.pointerId !== G.id) return;
+  const dx = e.clientX - G.sx, dy = e.clientY - G.sy;
+  if (!G.started) {
+    if (Math.hypot(dx, dy) < 8) return;
+    if (Math.abs(dy) > Math.abs(dx) * 1.2) { G = null; return; }
+    let dir = 0;
+    if (MODE === "spread") dir = G.onRight ? (dx < 0 ? -1 : 0) : (dx > 0 ? 1 : 0);
+    else dir = dx > 0 ? 1 : -1;
+    if (!dir) { G = null; return; }
+    if (dir > 0 && locked(VIEWS[idx])) { nudge(); G = null; return; }
+    if (dir < 0 && idx === 0) { G = null; return; }
+    if (!startFlip(dir)) { G = null; return; }
+    SFX.lift(); G.started = true; G.dir = dir;
+    F.cy = MODE === "single" && dir < 0 ? PH : (G.y < PH * .45 ? 0 : PH);
+    try { book.setPointerCapture(e.pointerId); } catch {}
+  }
+  G.hist.push({ t: performance.now(), x: e.clientX }); if (G.hist.length > 6) G.hist.shift();
+  G.dx = dx; G.dy = dy;
+  if (!G.raf) G.raf = requestAnimationFrame(() => { if (!G || !F) return; G.raf = 0; updateFlip(dragM()); });
+});
+function dragM() {
+  const f = F;
+  if (MODE === "single" && f.fromEnd) { const t = 1 - Math.min(1, Math.max(0, -G.dx / (PW * 1.1))); G.t = t; const m = pathM(t, f.cy); return { x: m.x, y: m.y + G.dy * .3 }; }
+  if (f.spineRight) return { x: Math.max(0, G.dx), y: f.cy + G.dy };
+  return { x: Math.max(0, -G.dx), y: f.cy + G.dy };
+}
+const release = e => {
+  if (!G || e.pointerId !== G.id) return;
+  const g = G; G = null; if (g.raf) cancelAnimationFrame(g.raf);
+  if (!g.started || !F) return;
+  const h = g.hist, vx = h.length > 1 ? (h[h.length - 1].x - h[0].x) / Math.max(1, h[h.length - 1].t - h[0].t) : 0;
+  const f = F, from = { ...f.M };
+  if (MODE === "single" && f.fromEnd) {
+    const ok = g.t < .55 || vx < -.5, t0 = g.t;
+    animateTo(k => pathM(ok ? t0 * (1 - easeOut(k)) : t0 + (1 - t0) * easeOut(k), f.cy), 380, () => finishFlip(ok));
+    if (!ok) SFX.soft();
+    return;
+  }
+  const fwdV = f.spineRight ? vx : -vx, ok = from.x > PW || (fwdV > .45 && from.x > 20);
+  const to = ok ? { x: 2 * PW, y: f.cy } : { x: 0, y: f.cy };
+  animateTo(k => { const q = easeOut(k); return { x: from.x + (to.x - from.x) * q, y: from.y + (to.y - from.y) * q }; }, ok ? 420 : 320, () => finishFlip(ok));
+};
+book.addEventListener("pointerup", release); book.addEventListener("pointercancel", release);
+
+/* ---------- welcome, before the newspaper ---------- */
+const welcomeEl = $("#welcome"), desk = $("#desk"), app = $("#app");
+function hasWork() { return !!(S.name || S.at || Object.keys(S.tx).length || S.maze || S.w >= 0 || S.ws.length || S.diff.length || Object.keys(S.ticks).length || PHOTO_IDS.some(getPh)); }
+function renderWelcome() {
+  const land = stage.clientWidth / stage.clientHeight > 1.12, resume = S.at && S.at.key !== "cover", saved = hasWork();
+  welcomeEl.className = "welcome " + (land ? "land" : "port");
+  welcomeEl.innerHTML = `<div class="inner">
+    <img class="hero-img" src="img/prince-castle.webp" alt="حبّوك الأمير قدّام قلعته">
+    <div class="say">
+      <h1 id="hello">${S.name ? "أهلاً يا " + esc(S.name) + "!" : "أهلاً! أنا حبّوك"}</h1>
+      <p>${gx("جبتلك جريدتي اليوم، وإنت مراسلها! اكتب اسمك لينكتب ع الجريدة، وقلّب صفحاتها بإيدك.", "جبتلك جريدتي اليوم، وإنتِ مراسلتها! اكتبي اسمك لينكتب ع الجريدة، وقلّبي صفحاتها بإيدك.")}</p>
+      <div class="who" role="group" aria-label="${gx("المراسل", "المراسلة")}">
+        <button type="button" data-g="boy" aria-pressed="${S.gender !== "girl"}">👦 أنا ولد</button>
+        <button type="button" data-g="girl" aria-pressed="${S.gender === "girl"}">👧 أنا بنت</button></div>
+      <form class="name-row" id="nameForm">
+        <label class="sr" for="childName">${gx("اسم المراسل", "اسم المراسلة")}</label>
+        <input id="childName" maxlength="18" autocomplete="off" enterkeyhint="go" placeholder="${gx("اسم المراسل", "اسم المراسلة")}" value="${esc(S.name)}">
+        <button class="btn btn-primary" type="submit">${resume ? gx("كمّل جريدتي", "كمّلي جريدتي") : gx("افتح الجريدة", "افتحي الجريدة")}${ICON.fwd}</button>
+      </form>
+      ${saved ? `<div class="resume">${resume ? `<button class="btn btn-secondary small" type="button" id="restart">${gx("ابدأ من الغلاف", "ابدئي من الغلاف")}</button>` : ""}
+        <button class="btn btn-secondary small" type="button" id="fresh">${gx("ابدأ جريدة جديدة", "ابدئي جريدة جديدة")}</button></div>` : ""}
+    </div></div>`;
+  const input = $("#childName", welcomeEl), hello = $("#hello", welcomeEl);
+  input.addEventListener("input", () => { const v = input.value.trim(); hello.textContent = v ? `أهلاً يا ${v}!` : "أهلاً! أنا حبّوك"; });
+  const enter = at => { ctx(); S.name = input.value.trim().slice(0, 18); save(); SFX.hello(); sparkle($("button[type=submit]", welcomeEl), 14); toBook(at); };
+  $("#nameForm", welcomeEl).addEventListener("submit", e => { e.preventDefault(); enter(S.at); });
+  const r = $("#restart", welcomeEl); if (r) r.onclick = () => enter(null);
+  $$(".who button", welcomeEl).forEach(b => b.onclick = () => {
+    ctx(); SFX.tap(); S.name = input.value.trim().slice(0, 18); S.gender = b.dataset.g; save(); renderWelcome();
+    const i = $("#childName", welcomeEl); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+  });
+  const fr = $("#fresh", welcomeEl);
+  if (fr) fr.onclick = () => {
+    ctx();
+    if (!fr.dataset.sure) { fr.dataset.sure = 1; fr.textContent = gx("متأكد؟", "متأكدة؟") + " رح ينمسح كل شي انحفظ مع الصور"; fr.classList.add("sure"); SFX.soft(); return; }
+    wipe(); SFX.tap(); renderWelcome(); $("#childName", welcomeEl).focus();
+  };
+}
+function toBook(at) {
+  welcomeEl.classList.add("hidden"); desk.classList.remove("hidden"); app.classList.add("reading");
+  measure(); buildViews(); idx = findPos(at); show();
+}
+function toWelcome() { app.classList.remove("reading"); desk.classList.add("hidden"); renderWelcome(); welcomeEl.classList.remove("hidden"); }
+
+/* ---------- header: arrows, progress, sound ---------- */
+$("#prevBtn").innerHTML = ICON.back; $("#nextBtn").innerHTML = ICON.fwd;
+$("#prevBtn").onclick = () => { ctx(); autoFlip(-1); };
+$("#nextBtn").onclick = () => { ctx(); autoFlip(+1); };
+document.addEventListener("keydown", e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || !app.classList.contains("reading")) return;
+  if (e.key === "ArrowLeft") autoFlip(+1); if (e.key === "ArrowRight") autoFlip(-1);   // RTL: left is forward
+});
+function progress() {
+  const sp = plan(), cur = VIEWS[idx] ? VIEWS[idx].key : "cover", ci = sp.findIndex(s => s.key === cur);
+  const solvedIn = s => [s.r, s.l].some(d => d && DONE[d.kind] && DONE[d.kind]());
+  $("#progress").innerHTML = sp.map((s, k) => `<li class="${k < ci ? "done" : k === ci ? "cur" : ""} ${solvedIn(s) ? "star" : ""}"></li>`).join("");
+  $("#progressText").textContent = ci >= 0 ? `الصفحتين ${an(ci * 2 + 1)} و${an(Math.min(ci * 2 + 2, PAGES.length - 1))} من ${an(PAGES.length - 1)}` : "الغلاف";
+}
+
+function sparkle(target, n = 14) {
+  if (reduced || !target) return;
+  const r = target.getBoundingClientRect(), cls = ["", "pink", "rose"];
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("i"); s.className = "spark " + cls[i % 3];
+    s.style.left = r.left + r.width / 2 + "px"; s.style.top = r.top + r.height / 2 + "px";
+    const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 110;
+    s.style.setProperty("--dx", Math.cos(a) * d + "px"); s.style.setProperty("--dy", Math.sin(a) * d - 30 + "px");
+    s.style.setProperty("--r", Math.random() * 180 + "deg");
+    document.body.appendChild(s); setTimeout(() => s.remove(), 1100);
+  }
+}
+const pop = $("#soundPop"), sbtn = $("#soundBtn"), son = $("#soundOn"), vol = $("#vol");
+const paintSound = () => { sbtn.innerHTML = S.sound.on ? ICON.on : ICON.off; son.checked = S.sound.on; vol.value = S.sound.vol; vol.disabled = !S.sound.on;
+  sbtn.setAttribute("aria-label", S.sound.on ? "المؤثرات الصوتية تعمل" : "المؤثرات الصوتية متوقّفة"); };
+sbtn.onclick = e => { e.stopPropagation(); ctx(); const o = pop.classList.toggle("open"); sbtn.setAttribute("aria-expanded", o); };
+son.onchange = () => { S.sound.on = son.checked; save(); paintSound(); SFX.tap(); };
+vol.oninput = () => { S.sound.vol = +vol.value; save(); }; vol.onchange = () => SFX.tap();
+document.addEventListener("click", e => { if (!pop.contains(e.target) && e.target !== sbtn) { pop.classList.remove("open"); sbtn.setAttribute("aria-expanded", false); } });
+paintSound();
+let rT = 0;
+const relayout = () => {
+  if (!app.classList.contains("reading")) {
+    // on a phone the keyboard resizes the screen: rebuilding now would drop the name box and close the keyboard
+    const nameBox = $("#childName", welcomeEl);
+    if (nameBox && document.activeElement === nameBox) return;
+    const land = stage.clientWidth / stage.clientHeight > 1.12;
+    if (!welcomeEl.classList.contains(land ? "land" : "port")) renderWelcome();
+    return;
+  }
+  const ae = document.activeElement;
+  if (ae && book.contains(ae) && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) return;   // typing on a page: the keyboard resized the screen
+  if (F || G) { rT = setTimeout(relayout, 200); return; }
+  const at = posKey(); measure(); buildViews(); idx = findPos(at); show();
+};
+addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(relayout, 120); });
+document.fonts && document.fonts.ready.then(() => $$(".page", book).forEach(fitPage));
+/* ---------- start ---------- */
+applyName(); measure(); renderWelcome();
+window.__book = { get idx() { return idx; }, get views() { return VIEWS; }, get mode() { return MODE; }, autoFlip, jump, state: () => S };
+})();
+</script>
+</body>
+</html>

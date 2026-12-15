@@ -1,0 +1,62 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import NewsFields from '../../components/NewsFields.astro';
+import { sameOrigin } from '../../lib/auth';
+import { loadNewsDefaults, saveNewsDefaults, newsStoryFromForm, defaultNewsStory } from '../../lib/newspaper';
+import { loadCatalog } from '../../lib/catalog';
+import { NEWS_BOX } from '../../config/catalog';
+import { money } from '../../lib/pricing';
+
+export const prerender = false;
+
+let error = '';
+const flash = Astro.url.searchParams.get('ok') ?? '';
+
+if (Astro.request.method === 'POST') {
+  if (!sameOrigin(Astro.request)) return new Response('Forbidden', { status: 403 });
+  const f = await Astro.request.formData();
+  const action = String(f.get('action') ?? '');
+  try {
+    if (action === 'save') {
+      await saveNewsDefaults(newsStoryFromForm(f, await loadNewsDefaults()));
+      return Astro.redirect('/admin/newspaper?ok=' + encodeURIComponent('حُفظت إعدادات الجريدة ✓ المثال العام صار بهالنصوص، وكل جريدة طفل جديدة تبدأ منها.'), 303);
+    } else if (action === 'reset') {
+      await saveNewsDefaults(defaultNewsStory());
+      return Astro.redirect('/admin/newspaper?ok=' + encodeURIComponent('رجعت الجريدة لقصة «الطبيب الصغير» الأولى.'), 303);
+    } else throw new Error('إجراء غير معروف');
+  } catch (e) {
+    error = (e as Error).message;
+  }
+}
+
+const story = await loadNewsDefaults();
+const cat = await loadCatalog();
+const box = cat.boxes.find((b) => b.id === NEWS_BOX);
+---
+<Admin title="جريدة حبّوك">
+  <h1>جريدة حبّوك التفاعلية</h1>
+  {flash && <p class="flash">{flash}</p>}
+  {error && <p class="flash bad" role="alert">{error}</p>}
+
+  <section class="apanel">
+    <p>
+      المثال العام للجميع: <a href="/newspaper/" target="_blank" class="ltr">/newspaper/</a>.
+      {box
+        ? <> السعر في الرئيسية: <strong>{money(box.price, 'ar')}</strong>{box.status !== 'available' && ' (المنتج مخفي الآن)'}. السعر والصورة والإخفاء من <a href="/admin/products">المنتجات</a>.</>
+        : <> المنتج غير موجود في <a href="/admin/products">المنتجات</a>.</>}
+    </p>
+    <p class="muted">النصوص هنا لقصة واحدة: تظهر في المثال العام، وتبدأ منها جريدة كل طفل حين تجهّزينها من صفحة طلبه (قسم «جريدة حبّوك»)، وهناك تُعدّل لقصته واسمه. اكتبي <span class="ltr">{'{name}'}</span> مكان اسم الطفل. النشاطات نفسها (المتاهة، الكلمات، الظل، الفروق، صِل النقاط، اكمل الشكل، النبتة) ثابتة لكل الجرائد.</p>
+  </section>
+
+  <form method="post" class="apanel">
+    <input type="hidden" name="action" value="save" />
+    <h2>قصة الجريدة</h2>
+    <NewsFields story={story} prefix="nd" />
+    <button class="abtn primary" type="submit">احفظي الإعدادات</button>
+  </form>
+
+  <form method="post" class="apanel" onsubmit="return confirm('ترجيع نصوص الجريدة لقصة «الطبيب الصغير»؟ الجرائد اللي جهّزتيها للأطفال ما بتتغيّر.')">
+    <input type="hidden" name="action" value="reset" />
+    <button class="abtn danger" type="submit">رجّعي قصة «الطبيب الصغير» الأولى</button>
+  </form>
+</Admin>

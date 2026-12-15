@@ -2,7 +2,7 @@
 import Icon from './Icon.astro';
 import { orderUi } from '../i18n/order';
 import { fill, path } from '../i18n/ui';
-import { maxPhotos, photoRetentionDays, ages, storyLanguages, artStyles, stylesEnabled, shippingOnDelivery, DIGITAL_BOX, COLOR_BOX, digitalBook, coloringBook, isDigitalBox, type Lang } from '../config/catalog';
+import { maxPhotos, photoRetentionDays, ages, storyLanguages, artStyles, stylesEnabled, shippingOnDelivery, DIGITAL_BOX, COLOR_BOX, NEWS_BOX, digitalBook, coloringBook, newspaperDigital, isDigitalBox, type Lang } from '../config/catalog';
 import type { SaleCatalog, SaleBox, SaleItem } from '../lib/occasion';
 import { siteImg } from '../lib/siteImages';
 import { money, publicCatalog, productImage } from '../lib/pricing';
@@ -20,7 +20,7 @@ const items = catalog.items as Record<string, SaleItem>;
 const boxes = catalog.boxes as SaleBox[];
 const printBoxes = boxes.filter((b) => !isDigitalBox(b.id));
 const digitalBoxes = boxes.filter((b) => isDigitalBox(b.id));
-const demoOf = (id: string) => (id === DIGITAL_BOX ? digitalBook.demoUrl : id === COLOR_BOX ? coloringBook.demoUrl : '');
+const demoOf = (id: string) => (id === DIGITAL_BOX ? digitalBook.demoUrl : id === COLOR_BOX ? coloringBook.demoUrl : id === NEWS_BOX ? newspaperDigital.demoUrl : '');
 const face = siteImg(settings.images, 'habbouk-face');
 const t = orderUi[lang];
 const days = photoRetentionDays;
@@ -72,7 +72,7 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
                     <span class="muted small">{digitalBox.includes.map((id) => items[id]?.desc[lang]).filter(Boolean).join(' ')}</span>
                   </span>
                 </label>
-                {demoOf(digitalBox.id) && <a class="btn btn-secondary demo-link" href={demoOf(digitalBox.id)} target="_blank" rel="noopener"><Icon name="book" />{digitalBox.id === COLOR_BOX ? t.coloringDemoLink : t.demoLink}</a>}
+                {demoOf(digitalBox.id) && <a class="btn btn-secondary demo-link" href={demoOf(digitalBox.id)} target="_blank" rel="noopener"><Icon name="book" />{digitalBox.id === COLOR_BOX ? t.coloringDemoLink : digitalBox.id === NEWS_BOX ? t.newsDemoLink : t.demoLink}</a>}
                 {digitalBox.id === DIGITAL_BOX && digitalBook.demoUrl && <p class="hint demo-note">{t.demoNote}</p>}
               </div>
             ))}
@@ -374,7 +374,7 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
 <script type="application/json" id="order-catalog" set:html={JSON.stringify(catalog).replace(/</g, '\\u003c')} />
 
 <script>
-  import { maxPhotos, shippingOnDelivery, COLOR_BOX, isDigitalBox, type ItemId, type Text } from '../config/catalog';
+  import { maxPhotos, shippingOnDelivery, COLOR_BOX, NEWS_BOX, isDigitalBox, type ItemId, type Text } from '../config/catalog';
   import type { SaleCatalog } from '../lib/occasion';
   import { computePrice, allowedAddons, money, type Discount } from '../lib/pricing';
 
@@ -413,8 +413,9 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
   const isOnly = () => radio('box') === 'only';
   const isDigital = () => isDigitalBox(radio('box'));
   const isColoring = () => radio('box') === COLOR_BOX;
-  // the coloring book has no story step: it is coloring pages, not a story
-  const flow = () => (isOnly() ? ['kind', 'delivery', 'review'] : isColoring() ? ['kind', 'child', 'photo', 'delivery', 'review'] : isDigital() ? ['kind', 'child', 'story', 'photo', 'delivery', 'review'] : ['kind', 'child', 'story', 'photo', 'addons', 'delivery', 'review']);
+  const isNews = () => radio('box') === NEWS_BOX;
+  // the coloring book has no story step: it is coloring pages, not a story; the newspaper needs only the child's name
+  const flow = () => (isOnly() ? ['kind', 'delivery', 'review'] : isNews() ? ['kind', 'child', 'delivery', 'review'] : isColoring() ? ['kind', 'child', 'photo', 'delivery', 'review'] : isDigital() ? ['kind', 'child', 'story', 'photo', 'delivery', 'review'] : ['kind', 'child', 'story', 'photo', 'addons', 'delivery', 'review']);
   // ───────── format: printed (boxes), digital (interactive book, coloring book) or single products (no story)
   // A single product ticked in step 1 also ticks the same add-on, so price, review and the order all read «addons».
   const onlyBoxes = () => Array.from(form.querySelectorAll<HTMLInputElement>('input[name="onlyItems"]'));
@@ -694,7 +695,7 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
     rows.push([str('box'), b === 'only' ? str('kindOnly') : boxes.find((x) => x.id === b)!.name[L], 'kind']);
     if (!isOnly()) {
       rows.push([str('child'), `${val('childName')} · ${radio('gender') === 'girl' ? str('girl') : str('boy')} · ${val('age')} ${str('years')}`, 'child']);
-      if (!isColoring()) {
+      if (!isColoring() && !isNews()) {
         if (radio('storyMode') === 'ready') {
           const vs = checked('values').map((id) => storyValues.find((v) => v.id === id)!.name[L]).join('، ');
           rows.push([str('values'), vs + (val('valueNote') ? ` (${val('valueNote')})` : ''), 'story']);
@@ -704,7 +705,7 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
         if (val('dedication')) rows.push([str('dedicationShort'), val('dedication'), 'story']);
       }
       const pm = radio('photoMode');
-      rows.push([str('photo'), pm === 'upload' ? `${str('photoUpload')} (${photos.length})` : pm === 'whatsapp' ? str('photoWhatsapp') : str('photoNone'), 'photo']);
+      if (!isNews()) rows.push([str('photo'), pm === 'upload' ? `${str('photoUpload')} (${photos.length})` : pm === 'whatsapp' ? str('photoWhatsapp') : str('photoNone'), 'photo']);
     }
     const adds = checked('addons').map((id) => items[id as ItemId].name[L]).join('، ');
     if (adds) rows.push([isOnly() ? str('onlyItemsLabel') : str('addonsTitle'), adds, isOnly() ? 'kind' : 'addons']);
@@ -734,10 +735,10 @@ const strings = { ...t, lang, draft: timing.draftDays[lang], days, maxPhotos, ma
       box: b === 'only' ? null : b,
       child: b === 'only' ? null : {
         name: val('childName'), gender: radio('gender'), age: Number(val('age')), storyLang: radio('storyLang') || L,
-        ...(b === COLOR_BOX ? { values: [], valueNote: '', ownIdea: '' } : radio('storyMode') === 'ready' ? { values: checked('values'), valueNote: val('valueNote'), ownIdea: '' } : { values: [], valueNote: '', ownIdea: val('ownIdea') }),
+        ...(b === COLOR_BOX || b === NEWS_BOX ? { values: [], valueNote: '', ownIdea: '' } : radio('storyMode') === 'ready' ? { values: checked('values'), valueNote: val('valueNote'), ownIdea: '' } : { values: [], valueNote: '', ownIdea: val('ownIdea') }),
         appearance: val('appearance'), interests: val('interests'), dedication: val('dedication'), ...(radio('style') ? { style: radio('style') } : {}),
       },
-      photoMode: b === 'only' ? 'none' : radio('photoMode'),
+      photoMode: b === 'only' || b === NEWS_BOX ? 'none' : radio('photoMode'),
       photoConsent: ($('#p-consent') as HTMLInputElement).checked,
       parent: { name: val('parentName'), phone: val('phone'), governorate: isDigitalBox(b) ? '' : val('governorate'), address: isDigitalBox(b) ? '' : val('address'), notes: val('notes') },
       addons: isDigitalBox(b) ? [] : checked('addons'),

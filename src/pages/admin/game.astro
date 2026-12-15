@@ -3,7 +3,7 @@ import Admin from '../../layouts/Admin.astro';
 import { sameOrigin } from '../../lib/auth';
 import {
   loadGame, saveGame, sanitizeGame, defaultGame, newSectionId, newCardId,
-  STYLES, ACTIONS, LIMITS, type Game, type GameSection, type GameCard, type CardAction, type GameStyle,
+  STYLES, ACTIONS, LIMITS, SAMPLES_PER_SECTION, DEFAULT_CLOSED_NOTE, sampleGame, type Game, type GameSection, type GameCard, type CardAction, type GameStyle,
 } from '../../lib/game';
 
 export const prerender = false;
@@ -64,7 +64,12 @@ if (Astro.request.method === 'POST') {
     };
     let ok = 'تم الحفظ ✓';
 
-    if (action === 'meta') {
+    if (action === 'access') {
+      game.open = f.get('open') === '1';
+      game.closedNote = g('closedNote', 200);
+      openId = '';
+      ok = game.open ? 'اللعبة مفتوحة الآن لكل الزوار ✓' : 'اللعبة مغلقة الآن: الزوار يرون بطاقات الأمثلة فقط ✓';
+    } else if (action === 'meta') {
       game.title = g('title', 80) || game.title;
       game.tagline = g('tagline', 160);
       game.minPlayers = int('minPlayers', 1, 12, 'أقل عدد لاعبين');
@@ -112,6 +117,10 @@ if (Astro.request.method === 'POST') {
       c.text = text.replace(/\s*\n\s*/g, ' ');
       cardFields(c);
       c.hidden = f.get('hidden') === 'on' || undefined;
+      const sample = f.get('sample') === 'on';
+      if (sample && !c.sample && s.cards.filter((x) => x.sample).length >= SAMPLES_PER_SECTION)
+        throw new Error(`الحد الأعلى ${SAMPLES_PER_SECTION} أمثلة في القسم. ألغي علامة «مثال» عن بطاقة أخرى أولاً.`);
+      c.sample = sample || undefined;
     } else if (action === 'card_up' || action === 'card_down') {
       const s = sec(); move(s.cards, cardIdx(s), action === 'card_up' ? -1 : 1);
     } else if (action === 'delete_card') {
@@ -144,6 +153,8 @@ const game = await loadGame();
 const picks = game.sections.filter((s) => s.mode === 'pick');
 const nameOf = (id?: string) => game.sections.find((s) => s.id === id)?.name ?? '';
 const shown = (s: GameSection) => s.cards.filter((c) => !c.hidden).length;
+const samples = sampleGame(game).sections.reduce((n, s) => n + s.cards.length, 0);
+const marked = (s: GameSection) => s.cards.filter((c) => c.sample && !c.hidden).length;
 const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', { timeZone: 'Asia/Damascus', dateStyle: 'medium', timeStyle: 'short' }) : '';
 ---
 <Admin title="لعبة البطاقات">
@@ -155,6 +166,24 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
     {when ? ` آخر حفظ: ${when}.` : ' ما زالت اللعبة على محتوى النموذج الأول، وأول حفظ ينقلها إلى قاعدة البيانات.'}
   </p>
 
+  <h2 class="sec">من يلعب؟</h2>
+  <form method="post" class="apanel pform access">
+    <input type="hidden" name="action" value="access" />
+    <p class="wide state">
+      {game.open
+        ? <span class="st st-paid">مفتوحة لكل الزوار</span>
+        : <span class="st st-new">مغلقة للزوار</span>}
+      {game.open ? ' أي زائر يلعب في صفحة اللعبة.' : ` الزوار يرون ${samples} بطاقات أمثلة فقط، وأنتِ تلعبين للتجربة لأنك داخلة كأدمن.`}
+    </p>
+    <fieldset class="wide choice">
+      <label class="cb"><input type="radio" name="open" value="0" checked={!game.open} />مغلقة: الزوار يرون بطاقات الأمثلة فقط</label>
+      <label class="cb"><input type="radio" name="open" value="1" checked={game.open} />مفتوحة: أي زائر يلعب اللعبة كاملة</label>
+    </fieldset>
+    <label class="wide">سطر يراه الزوار فوق الأمثلة<input name="closedNote" value={game.closedNote} maxlength="200" placeholder={DEFAULT_CLOSED_NOTE} /></label>
+    <p class="wide muted">لاختيار الأمثلة: علّمي «مثال للزوار» على البطاقة (حتى {SAMPLES_PER_SECTION} في كل قسم). القسم الذي لا مثال فيه تظهر منه أول بطاقة. المفاجأة تظهر مع السؤال كما في اللعب.</p>
+    <div class="acts wide"><button class="abtn primary" type="submit">حفظ</button><a class="abtn" href="/game" target="_blank">فتح صفحة اللعبة</a></div>
+  </form>
+
   <h2 class="sec">الأقسام (الكومات)</h2>
   <p class="muted">القسم الذي «يختاره اللاعب» يظهر كومةً في دوره، مثل الأسئلة والتحديات. القسم الذي «يُسحب مع» قسم آخر يأتي تلقائياً فوق بطاقته، مثل المفاجآت مع الأسئلة. القسم المخفي أو الفارغ لا يظهر في اللعبة.</p>
 
@@ -164,6 +193,7 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
         <span class={`chip ${s.style}`} aria-hidden="true"></span>
         <strong>{s.name}</strong>
         <span class="muted">{s.cards.length} بطاقة{shown(s) !== s.cards.length && ` (${shown(s)} ظاهرة)`} · {s.mode === 'with' ? `تُسحب مع «${nameOf(s.with)}»` : 'يختارها اللاعب'}</span>
+        {marked(s) > 0 && <span class="st st-approved">{marked(s)} مثال</span>}
         {s.hidden && <span class="st st-cancelled">مخفي</span>}
         {!s.hidden && shown(s) === 0 && <span class="st st-new">فارغ، لا يظهر</span>}
       </summary>
@@ -193,7 +223,7 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
       <h3 class="cards-h">البطاقات</h3>
       <ol class="cards">
         {s.cards.map((c, ci) => (
-          <li class:list={['gc', s.style, { off: c.hidden }]}>
+          <li class:list={['gc', s.style, { off: c.hidden, smp: c.sample }]}>
             <form method="post" class="cform">
               <input type="hidden" name="sid" value={s.id} /><input type="hidden" name="cid" value={c.id} />
               <span class="no">{ci + 1}</span>
@@ -203,6 +233,7 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
                 <label>مؤقت (ثانية)<input name="secs" type="number" min="0" max="600" step="1" value={c.secs ?? ''} placeholder="بلا" /></label>
                 <label>ماذا تفعل؟<select name="card_action">{Object.entries(ACTIONS).map(([k, v]) => <option value={k} selected={(c.action ?? '') === k}>{v}</option>)}</select></label>
                 <label class="cb"><input type="checkbox" name="hidden" checked={!!c.hidden} />مخفية</label>
+                <label class="cb"><input type="checkbox" name="sample" checked={!!c.sample} />مثال للزوار</label>
               </div>
               <div class="acts">
                 <button class="abtn primary sm" type="submit" name="action" value="save_card">حفظ</button>
@@ -308,7 +339,10 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
   .cform { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.5rem 0.6rem; align-items: start; }
   .cform .no { font-weight: 800; color: var(--color-brand); text-align: center; padding-top: 0.5rem; }
   .cform .opts, .cform .acts { grid-column: 2; }
-  .opts { display: grid; grid-template-columns: minmax(0, 1fr) 7rem minmax(0, 1.3fr) auto; gap: 0.5rem; align-items: end; }
+  .opts { display: grid; grid-template-columns: minmax(0, 1fr) 7rem minmax(0, 1.3fr) auto auto; gap: 0.5rem; align-items: end; }
+  .gc.smp { box-shadow: 0 0 0 3px #f6c453; }
+  .access .state { margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .access .choice { border: 0; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
   .addc { border-top: 1px dashed var(--color-border); padding-top: 1rem; }
   .backup { display: grid; gap: 0.75rem; }
   .backup .muted { margin: 0; }

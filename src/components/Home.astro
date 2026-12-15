@@ -37,7 +37,8 @@ const hero = img('hero'), seedling = img('seedling'), surprise = img('surprise')
 const gKit = img('gallery-kit'), gGirl = img('gallery-girl'), gDoctor = img('gallery-doctor'), gGift = img('gallery-gift');
 const occ = catalog.occasion;
 const wasLabel = lang === 'ar' ? 'بدلاً من' : 'instead of';
-// the group card game at /game (cards are edited in /admin/game); shown only while it has a deck to draw from
+// the group card game at /game (cards are edited in /admin/game); shown only while it has a deck to draw from.
+// While it is closed to visitors the button leads to its sample cards instead of the game.
 const game = publicGame(await loadGame());
 const gameReady = game.sections.some((s) => s.mode === 'pick');
 const hasDigital = !!(digital || colorBox || gameReady);
@@ -192,9 +193,9 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
           <span class="badge dg-badge">{t.digital.badge}</span>
           <h3>{game.title}</h3>
           <p>{t.game.text}</p>
-          <p class="gm-facts"><span>{fill(t.game.players, { min: game.minPlayers, max: game.maxPlayers })}</span><span>{t.game.ages}</span><span>{t.game.where}</span></p>
+          <p class="gm-facts"><span>{fill(t.game.players, { min: game.minPlayers, max: game.maxPlayers })}</span><span>{t.game.ages}</span><span>{game.open ? t.game.where : t.game.soon}</span></p>
           <div class="actions dg-actions">
-            <a class="btn btn-primary" href="/game"><Icon name="hands" />{t.game.play}</a>
+            <a class="btn btn-primary" href="/game"><Icon name="hands" />{game.open ? t.game.play : t.game.peek}</a>
           </div>
         </div>
       </div>

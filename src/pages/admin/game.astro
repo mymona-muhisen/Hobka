@@ -1,0 +1,316 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { sameOrigin } from '../../lib/auth';
+import {
+  loadGame, saveGame, sanitizeGame, defaultGame, newSectionId, newCardId,
+  STYLES, ACTIONS, LIMITS, type Game, type GameSection, type GameCard, type CardAction, type GameStyle,
+} from '../../lib/game';
+
+export const prerender = false;
+
+let error = '';
+const flash = Astro.url.searchParams.get('ok') ?? '';
+let openId = Astro.url.searchParams.get('open') ?? '';
+
+if (Astro.request.method === 'POST') {
+  if (!sameOrigin(Astro.request)) return new Response('Forbidden', { status: 403 });
+  const f = await Astro.request.formData();
+  const g = (k: string, max = LIMITS.text) => String(f.get(k) ?? '').trim().slice(0, max);
+  const int = (k: string, min: number, max: number, label: string) => {
+    const v = Math.floor(Number(g(k) || '0'));
+    if (!Number.isFinite(v) || v < min || v > max) throw new Error(`${label}: رقم بين ${min} و ${max}.`);
+    return v;
+  };
+  const action = g('action', 40);
+  const sid = g('sid', 30);
+  const cid = g('cid', 30);
+  openId = sid;
+  try {
+    const game: Game = structuredClone(await loadGame());
+    const sec = (): GameSection => {
+      const s = game.sections.find((x) => x.id === sid);
+      if (!s) throw new Error('القسم غير موجود. حدّثي الصفحة وحاولي مرة أخرى.');
+      return s;
+    };
+    const cardIdx = (s: GameSection) => {
+      const i = s.cards.findIndex((c) => c.id === cid);
+      if (i < 0) throw new Error('البطاقة غير موجودة. حدّثي الصفحة وحاولي مرة أخرى.');
+      return i;
+    };
+    const move = <T,>(a: T[], i: number, d: number) => { const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; };
+    const sectionFields = (s: GameSection) => {
+      const name = g('name', LIMITS.name);
+      if (!name) throw new Error('اسم القسم مطلوب.');
+      s.name = name;
+      s.face = g('face', LIMITS.name) || name;
+      s.note = g('note', LIMITS.note);
+      s.style = (g('style', 10) in STYLES ? g('style', 10) : 'cream') as GameStyle;
+      const w = g('with', 30);
+      if (w) {
+        const target = game.sections.find((x) => x.id === w);
+        if (!target || target.id === s.id) throw new Error('اختاري قسماً آخر تُسحب معه البطاقة.');
+        if (target.mode !== 'pick') throw new Error(`«${target.name}» نفسه يُسحب مع قسم آخر، اختاري قسماً يختاره اللاعب.`);
+        if (game.sections.some((x) => x.mode === 'with' && x.with === s.id)) throw new Error(`قسم آخر يُسحب مع «${s.name}»، فلا يمكن أن يُسحب هو مع قسم آخر.`);
+        s.mode = 'with'; s.with = w;
+      } else { s.mode = 'pick'; delete s.with; }
+      s.hidden = f.get('hidden') === 'on' || undefined;
+    };
+    const cardFields = (c: GameCard) => {
+      c.title = g('title', LIMITS.title) || undefined;
+      const secs = int('secs', 0, 600, 'المؤقت بالثواني');
+      c.secs = secs || undefined;
+      const a = g('card_action', 10);
+      c.action = a && a in ACTIONS ? (a as CardAction) : undefined;
+    };
+    let ok = 'تم الحفظ ✓';
+
+    if (action === 'meta') {
+      game.title = g('title', 80) || game.title;
+      game.tagline = g('tagline', 160);
+      game.minPlayers = int('minPlayers', 1, 12, 'أقل عدد لاعبين');
+      game.maxPlayers = int('maxPlayers', game.minPlayers, 12, 'أكبر عدد لاعبين');
+      game.turns = int('turns', 1, 200, 'عدد الأدوار');
+      game.shields = int('shields', 0, 10, 'الدروع لكل لاعب');
+      game.swaps = int('swaps', 0, 10, 'مرات التبديل');
+      const ln = (k: string) => g(k, 5000).split('\n').map((x) => x.trim()).filter(Boolean).slice(0, LIMITS.lines);
+      game.rules = ln('rules');
+      game.charter = ln('charter');
+      openId = '';
+    } else if (action === 'new_section') {
+      if (game.sections.length >= LIMITS.sections) throw new Error(`الحد الأعلى ${LIMITS.sections} قسماً.`);
+      const s: GameSection = { id: newSectionId(), name: '', face: '', note: '', style: 'cream', mode: 'pick', cards: [] };
+      sectionFields(s);
+      game.sections.push(s);
+      openId = s.id;
+      ok = `أُضيف قسم «${s.name}». أضيفي بطاقاته الآن، فالقسم لا يظهر في اللعبة وهو فارغ.`;
+    } else if (action === 'save_section') {
+      sectionFields(sec());
+    } else if (action === 'section_up' || action === 'section_down') {
+      const i = game.sections.findIndex((x) => x.id === sid);
+      move(game.sections, i, action === 'section_up' ? -1 : 1);
+      openId = '';
+    } else if (action === 'delete_section') {
+      const s = sec();
+      const followers = game.sections.filter((x) => x.mode === 'with' && x.with === s.id);
+      for (const x of followers) { x.mode = 'pick'; delete x.with; }
+      game.sections = game.sections.filter((x) => x.id !== s.id);
+      openId = '';
+      ok = `حُذف قسم «${s.name}» مع ${s.cards.length} بطاقة.` + (followers.length ? ` «${followers.map((x) => x.name).join('»، «')}» صار كومة يختارها اللاعب بنفسه.` : '');
+    } else if (action === 'new_cards') {
+      const s = sec();
+      const texts = (f.get('each_line') === 'on' ? g('text', 40000).split('\n') : [g('text', 40000).replace(/\s*\n\s*/g, ' ')])
+        .map((x) => x.trim()).filter(Boolean);
+      if (!texts.length) throw new Error('اكتبي نص البطاقة.');
+      if (texts.some((t) => t.length > LIMITS.text)) throw new Error(`نص البطاقة حتى ${LIMITS.text} حرفاً.`);
+      if (s.cards.length + texts.length > LIMITS.cards) throw new Error(`الحد الأعلى ${LIMITS.cards} بطاقة في القسم.`);
+      for (const text of texts) { const c: GameCard = { id: newCardId(), text }; cardFields(c); s.cards.push(c); }
+      ok = texts.length === 1 ? 'أُضيفت البطاقة ✓' : `أُضيفت ${texts.length} بطاقات ✓`;
+    } else if (action === 'save_card') {
+      const s = sec(); const c = s.cards[cardIdx(s)];
+      const text = g('text');
+      if (!text) throw new Error('نص البطاقة لا يكون فارغاً. لحذفها استخدمي زر الحذف.');
+      c.text = text.replace(/\s*\n\s*/g, ' ');
+      cardFields(c);
+      c.hidden = f.get('hidden') === 'on' || undefined;
+    } else if (action === 'card_up' || action === 'card_down') {
+      const s = sec(); move(s.cards, cardIdx(s), action === 'card_up' ? -1 : 1);
+    } else if (action === 'delete_card') {
+      const s = sec(); s.cards.splice(cardIdx(s), 1);
+      ok = 'حُذفت البطاقة.';
+    } else if (action === 'import') {
+      const file = f.get('file');
+      if (!(typeof file === 'object' && file && 'text' in file) || (file as File).size === 0) throw new Error('اختاري ملف النسخة الاحتياطية (JSON).');
+      if ((file as File).size > 1024 * 1024) throw new Error('الملف أكبر من 1 ميغابايت.');
+      let raw: unknown;
+      try { raw = JSON.parse(await (file as File).text()); } catch { throw new Error('الملف ليس نسخة احتياطية صحيحة من اللعبة.'); }
+      if (!raw || typeof raw !== 'object' || !Array.isArray((raw as Game).sections)) throw new Error('الملف ليس نسخة احتياطية صحيحة من اللعبة.');
+      const imported = sanitizeGame(raw);
+      await saveGame(imported);
+      return Astro.redirect('/admin/game?ok=' + encodeURIComponent(`استُرجعت النسخة: ${imported.sections.length} أقسام.`), 303);
+    } else if (action === 'reset') {
+      await saveGame(defaultGame());
+      return Astro.redirect('/admin/game?ok=' + encodeURIComponent('رجعت اللعبة لمحتوى النموذج الأول.'), 303);
+    } else throw new Error('إجراء غير معروف');
+
+    await saveGame(game);
+    const back = '/admin/game?ok=' + encodeURIComponent(ok) + (openId ? `&open=${encodeURIComponent(openId)}#${encodeURIComponent(openId)}` : '');
+    return Astro.redirect(back, 303);
+  } catch (e) {
+    error = (e as Error).message;
+  }
+}
+
+const game = await loadGame();
+const picks = game.sections.filter((s) => s.mode === 'pick');
+const nameOf = (id?: string) => game.sections.find((s) => s.id === id)?.name ?? '';
+const shown = (s: GameSection) => s.cards.filter((c) => !c.hidden).length;
+const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', { timeZone: 'Asia/Damascus', dateStyle: 'medium', timeStyle: 'short' }) : '';
+---
+<Admin title="لعبة البطاقات">
+  <h1>لعبة البطاقات: {game.title}</h1>
+  {flash && <p class="flash">{flash}</p>}
+  {error && <p class="flash bad" role="alert">{error}</p>}
+  <p class="muted">
+    كل تعديل هنا يظهر فوراً في <a href="/game" target="_blank">صفحة اللعبة</a>.
+    {when ? ` آخر حفظ: ${when}.` : ' ما زالت اللعبة على محتوى النموذج الأول، وأول حفظ ينقلها إلى قاعدة البيانات.'}
+  </p>
+
+  <h2 class="sec">الأقسام (الكومات)</h2>
+  <p class="muted">القسم الذي «يختاره اللاعب» يظهر كومةً في دوره، مثل الأسئلة والتحديات. القسم الذي «يُسحب مع» قسم آخر يأتي تلقائياً فوق بطاقته، مثل المفاجآت مع الأسئلة. القسم المخفي أو الفارغ لا يظهر في اللعبة.</p>
+
+  {game.sections.map((s, si) => (
+    <details class="apanel prod" id={s.id} open={openId === s.id}>
+      <summary>
+        <span class={`chip ${s.style}`} aria-hidden="true"></span>
+        <strong>{s.name}</strong>
+        <span class="muted">{s.cards.length} بطاقة{shown(s) !== s.cards.length && ` (${shown(s)} ظاهرة)`} · {s.mode === 'with' ? `تُسحب مع «${nameOf(s.with)}»` : 'يختارها اللاعب'}</span>
+        {s.hidden && <span class="st st-cancelled">مخفي</span>}
+        {!s.hidden && shown(s) === 0 && <span class="st st-new">فارغ، لا يظهر</span>}
+      </summary>
+
+      <form method="post" class="pform">
+        <input type="hidden" name="sid" value={s.id} />
+        <label>اسم القسم<input name="name" value={s.name} required maxlength={LIMITS.name} /></label>
+        <label>الكلمة على وجه البطاقة<input name="face" value={s.face} maxlength={LIMITS.name} placeholder="مثل: سؤال" /></label>
+        <label class="wide">سطر صغير تحت اسم الكومة<input name="note" value={s.note} maxlength={LIMITS.note} placeholder="مثل: يلعبه الجميع معاً" /></label>
+        <label>لون البطاقة<select name="style">{Object.entries(STYLES).map(([k, v]) => <option value={k} selected={s.style === k}>{v}</option>)}</select></label>
+        <label>كيف تُسحب؟
+          <select name="with">
+            <option value="" selected={s.mode === 'pick'}>يختارها اللاعب في دوره</option>
+            {picks.filter((p) => p.id !== s.id).map((p) => <option value={p.id} selected={s.mode === 'with' && s.with === p.id}>تُسحب مع «{p.name}»</option>)}
+          </select>
+        </label>
+        <label class="cb wide"><input type="checkbox" name="hidden" checked={!!s.hidden} />إخفاء القسم من اللعبة (تبقى بطاقاته محفوظة)</label>
+        <div class="acts wide">
+          <button class="abtn primary" type="submit" name="action" value="save_section">حفظ القسم</button>
+          <button class="abtn" type="submit" name="action" value="section_up" disabled={si === 0} formnovalidate>تحريك لأعلى</button>
+          <button class="abtn" type="submit" name="action" value="section_down" disabled={si === game.sections.length - 1} formnovalidate>تحريك لأسفل</button>
+          <button class="abtn danger" type="submit" name="action" value="delete_section" formnovalidate
+            onclick={`return confirm('حذف قسم «${s.name.replace(/['\\]/g, '')}» مع كل بطاقاته (${s.cards.length})؟ لا يمكن التراجع، إلا من نسخة احتياطية.')`}>حذف القسم</button>
+        </div>
+      </form>
+
+      <h3 class="cards-h">البطاقات</h3>
+      <ol class="cards">
+        {s.cards.map((c, ci) => (
+          <li class:list={['gc', s.style, { off: c.hidden }]}>
+            <form method="post" class="cform">
+              <input type="hidden" name="sid" value={s.id} /><input type="hidden" name="cid" value={c.id} />
+              <span class="no">{ci + 1}</span>
+              <textarea name="text" rows="2" maxlength={LIMITS.text} required aria-label="نص البطاقة">{c.text}</textarea>
+              <div class="opts">
+                <label>عنوان صغير<input name="title" value={c.title ?? ''} maxlength={LIMITS.title} placeholder="اختياري" /></label>
+                <label>مؤقت (ثانية)<input name="secs" type="number" min="0" max="600" step="1" value={c.secs ?? ''} placeholder="بلا" /></label>
+                <label>ماذا تفعل؟<select name="card_action">{Object.entries(ACTIONS).map(([k, v]) => <option value={k} selected={(c.action ?? '') === k}>{v}</option>)}</select></label>
+                <label class="cb"><input type="checkbox" name="hidden" checked={!!c.hidden} />مخفية</label>
+              </div>
+              <div class="acts">
+                <button class="abtn primary sm" type="submit" name="action" value="save_card">حفظ</button>
+                <button class="abtn sm" type="submit" name="action" value="card_up" disabled={ci === 0} formnovalidate aria-label="تحريك لأعلى">▲</button>
+                <button class="abtn sm" type="submit" name="action" value="card_down" disabled={ci === s.cards.length - 1} formnovalidate aria-label="تحريك لأسفل">▼</button>
+                <button class="abtn danger sm" type="submit" name="action" value="delete_card" formnovalidate onclick="return confirm('حذف هذه البطاقة؟')">حذف</button>
+              </div>
+            </form>
+          </li>
+        ))}
+      </ol>
+
+      <form method="post" class="pform addc">
+        <input type="hidden" name="action" value="new_cards" /><input type="hidden" name="sid" value={s.id} />
+        <label class="wide">بطاقة جديدة<textarea name="text" rows="3" required placeholder="نص البطاقة"></textarea></label>
+        <label class="cb wide"><input type="checkbox" name="each_line" />كل سطر بطاقة منفصلة (لإضافة عدة بطاقات مرة واحدة)</label>
+        <label>عنوان صغير<input name="title" maxlength={LIMITS.title} placeholder="اختياري" /></label>
+        <label>مؤقت (ثانية)<input name="secs" type="number" min="0" max="600" step="1" placeholder="بلا" /></label>
+        <label class="wide">ماذا تفعل؟<select name="card_action">{Object.entries(ACTIONS).map(([k, v]) => <option value={k}>{v}</option>)}</select></label>
+        <div class="acts wide"><button class="abtn primary" type="submit">إضافة إلى «{s.name}»</button></div>
+      </form>
+    </details>
+  ))}
+
+  <details class="apanel prod new" open={game.sections.length === 0}>
+    <summary><strong>+ إضافة قسم جديد</strong></summary>
+    <form method="post" class="pform">
+      <input type="hidden" name="action" value="new_section" />
+      <label>اسم القسم<input name="name" required maxlength={LIMITS.name} placeholder="مثل: أسرار" /></label>
+      <label>الكلمة على وجه البطاقة<input name="face" maxlength={LIMITS.name} placeholder="مثل: سر" /></label>
+      <label class="wide">سطر صغير تحت اسم الكومة<input name="note" maxlength={LIMITS.note} placeholder="اختياري" /></label>
+      <label>لون البطاقة<select name="style">{Object.entries(STYLES).map(([k, v]) => <option value={k}>{v}</option>)}</select></label>
+      <label>كيف تُسحب؟
+        <select name="with">
+          <option value="">يختارها اللاعب في دوره</option>
+          {picks.map((p) => <option value={p.id}>تُسحب مع «{p.name}»</option>)}
+        </select>
+      </label>
+      <div class="acts wide"><button class="abtn primary" type="submit">إضافة القسم</button></div>
+    </form>
+  </details>
+
+  <h2 class="sec">قواعد اللعبة</h2>
+  <form method="post" class="apanel pform">
+    <input type="hidden" name="action" value="meta" />
+    <label>اسم اللعبة<input name="title" value={game.title} maxlength="80" required /></label>
+    <label>سطر تعريفي<input name="tagline" value={game.tagline} maxlength="160" /></label>
+    <label>أقل عدد لاعبين<input name="minPlayers" type="number" min="1" max="12" value={game.minPlayers} /></label>
+    <label>أكبر عدد لاعبين<input name="maxPlayers" type="number" min="1" max="12" value={game.maxPlayers} /></label>
+    <label>عدد الأدوار في اللعبة<input name="turns" type="number" min="1" max="200" value={game.turns} /></label>
+    <label>الدروع لكل لاعب<input name="shields" type="number" min="0" max="10" value={game.shields} /></label>
+    <label>مرات تبديل البطاقة المسحوبة معها (لكل لاعب)<input name="swaps" type="number" min="0" max="10" value={game.swaps} /></label>
+    <label class="wide">القواعد (كل سطر قاعدة)<textarea name="rules" rows="6">{game.rules.join('\n')}</textarea></label>
+    <label class="wide">ميثاق الأمان (كل سطر بند)<textarea name="charter" rows="5">{game.charter.join('\n')}</textarea></label>
+    <div class="acts wide"><button class="abtn primary" type="submit">حفظ القواعد</button></div>
+  </form>
+
+  <h2 class="sec">نسخة احتياطية</h2>
+  <div class="apanel backup">
+    <p class="muted">نزّلي نسخة من كل الأقسام والبطاقات قبل التعديلات الكبيرة، وترجعين لها متى أردتِ.</p>
+    <div class="acts">
+      <a class="abtn" href="/admin/game.json" download>تنزيل نسخة احتياطية</a>
+    </div>
+    <form method="post" enctype="multipart/form-data" class="acts"
+      onsubmit="return confirm('استبدال كل أقسام وبطاقات اللعبة الحالية بمحتوى هذا الملف؟')">
+      <input type="hidden" name="action" value="import" />
+      <input type="file" name="file" accept="application/json,.json" required aria-label="ملف النسخة الاحتياطية" />
+      <button class="abtn" type="submit">استرجاع من ملف</button>
+    </form>
+    <form method="post" class="acts" onsubmit="return confirm('إرجاع اللعبة لمحتوى النموذج الأول؟ تُحذف كل الأقسام والبطاقات التي أضفتها أو عدّلتها.')">
+      <input type="hidden" name="action" value="reset" />
+      <button class="abtn danger" type="submit">إرجاع المحتوى الأول</button>
+    </form>
+  </div>
+</Admin>
+<style>
+  .sec { font-family: var(--font-body); font-size: 1.15rem; font-weight: 800; margin: 1.5rem 0 0.75rem; }
+  .prod { padding: 0; overflow: hidden; scroll-margin-top: 70px; }
+  .prod summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; padding: 1rem 1.25rem; list-style: none; }
+  .prod summary::-webkit-details-marker { display: none; }
+  .prod summary::before { content: '›'; font-size: 1.4rem; color: var(--color-brand); transition: transform .15s; }
+  .prod[open] summary::before { transform: rotate(90deg); }
+  .prod.new summary { color: var(--color-brand); }
+  .pform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem; padding: 0 1.25rem 1rem; }
+  form.apanel.pform { padding: 1.25rem; }
+  .pform label, .opts label { display: grid; gap: 0.25rem; font-weight: 600; font-size: 0.92rem; }
+  .pform input:not([type='checkbox']), .pform select, .pform textarea, .cform textarea, .opts input:not([type='checkbox']), .opts select { font: inherit; font-weight: 400; padding: 0.5rem 0.7rem; border: 1.5px solid var(--color-border); border-radius: 12px; background: #fff; width: 100%; }
+  .pform .wide { grid-column: 1 / -1; }
+  .cb { display: flex !important; align-items: center; gap: 0.5rem; font-weight: 500 !important; }
+  .cb input { width: 18px; height: 18px; accent-color: var(--color-brand); }
+  .acts { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .abtn.sm { min-height: 38px; padding: 0.2rem 0.8rem; font-size: 0.92rem; }
+  .abtn:disabled { opacity: 0.4; cursor: default; }
+  .chip { width: 22px; height: 30px; border-radius: 5px; flex: none; border: 2px solid #e9a7ba; }
+  .chip.cream { background: #fff8f2; } .chip.rose { background: #f3cad6; } .chip.maroon { background: #771427; border-color: #4e0d1c; } .chip.white { background: #fff; border: 2px dashed #771427; }
+  .cards-h { font-family: var(--font-body); font-size: 1rem; font-weight: 800; padding: 0.5rem 1.25rem 0; border-top: 1px solid var(--color-border); }
+  .cards { list-style: none; margin: 0; padding: 0.5rem 1.25rem 1rem; display: grid; gap: 0.6rem; }
+  .gc { border-radius: 14px; padding: 0.75rem; border: 2px solid #f3cad6; background: #fff8f2; }
+  .gc.rose { background: #fbe9ee; border-color: #e9a7ba; }
+  .gc.maroon { background: #f6e6ea; border-color: #771427; }
+  .gc.white { background: #fff; border: 2px dashed #771427; }
+  .gc.off { opacity: 0.55; }
+  .cform { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.5rem 0.6rem; align-items: start; }
+  .cform .no { font-weight: 800; color: var(--color-brand); text-align: center; padding-top: 0.5rem; }
+  .cform .opts, .cform .acts { grid-column: 2; }
+  .opts { display: grid; grid-template-columns: minmax(0, 1fr) 7rem minmax(0, 1.3fr) auto; gap: 0.5rem; align-items: end; }
+  .addc { border-top: 1px dashed var(--color-border); padding-top: 1rem; }
+  .backup { display: grid; gap: 0.75rem; }
+  .backup .muted { margin: 0; }
+  @media (max-width: 720px) { .pform { grid-template-columns: 1fr; } .opts { grid-template-columns: 1fr 1fr; } }
+</style>

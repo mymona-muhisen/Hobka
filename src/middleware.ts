@@ -1,7 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { isAdmin } from './lib/auth';
 
-const PRIVATE = /^\/(admin|d|api|s)(\/|$)/;
+const PRIVATE = /^\/(admin|d|api|s|c)(\/|$)/;
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   const { pathname } = ctx.url;

@@ -106,6 +106,11 @@ const ORDER_COLUMNS: [string, string][] = [
   ['book_token', 'TEXT'],
   ['book_files', 'INTEGER NOT NULL DEFAULT 0'],
   ['book_at', 'TEXT'],
+  // private coloring book of the child (see lib/coloring.ts): link token, uploaded page count, time, JSON { names, hobka, v }
+  ['color_token', 'TEXT'],
+  ['color_files', 'INTEGER NOT NULL DEFAULT 0'],
+  ['color_at', 'TEXT'],
+  ['color_meta', 'TEXT'],
 ];
 
 async function migrate() {
@@ -159,4 +164,6 @@ export interface OrderRow {
   occasion: string | null;
   /** private link token of the delivered interactive book (/s/<token>/), its file count and upload time */
   book_token: string | null; book_files: number; book_at: string | null;
+  /** private coloring book (/c/<token>/): token, uploaded page count, time (NULL when there is none), JSON { names, hobka, v } */
+  color_token: string | null; color_files: number; color_at: string | null; color_meta: string | null;
 }

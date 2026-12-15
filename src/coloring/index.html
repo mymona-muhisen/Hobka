@@ -167,13 +167,12 @@ img { -webkit-user-drag: none; user-select: none; }
       <div class="hero">
         <img src="img/habbouk-full.webp" alt="حبّوك">
         <div class="say">
-          <h2>يلا نلوّن مع حبّوك!</h2>
+          <h2 id="hello">يلا نلوّن مع حبّوك!</h2>
           <p>اختاروا صفحة، ثم لوناً من الألوان، واضغطوا على أيّ جزء من الرسمة فيتلوّن.</p>
         </div>
       </div>
       <ul class="cards" id="cards"></ul>
       <p class="foot">يُحفظ تلوين كل صفحة على هذا الجهاز، فتكمّلونه متى شئتم.</p>
-      <input type="file" id="file" accept="image/*" hidden>
     </section>
 
     <section class="paint" id="paint" hidden>
@@ -215,25 +214,11 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
-const NS = "hobka-coloring:v1:";
-// The uploaded page can be large: keep it in IndexedDB, with localStorage as the fallback (and to read older saves).
-const big = (() => {
-  let dbp = null;
-  const open = () => dbp || (dbp = new Promise((res, rej) => {
-    try { const r = indexedDB.open("hobka-coloring", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }
-    catch (e) { rej(e); }
-  }));
-  const tx = (mode, fn) => open().then((db) => new Promise((res, rej) => {
-    const t = db.transaction("kv", mode), q = fn(t.objectStore("kv"));
-    t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error);
-  }));
-  return {
-    get: (k) => tx("readonly", (s) => s.get(k)).then((v) => v || store.get(k), () => store.get(k)),
-    set: (k, v) => tx("readwrite", (s) => s.put(v, k)).then(() => { store.del(k); return true; }, () => store.set(k, v)),
-    del: (k) => { store.del(k); return tx("readwrite", (s) => s.delete(k)).catch(() => {}); }
-  };
-})();
-let MINE_URL = null;
+// Set by the site for a child's private book (/c/<token>/): their pages, their name, and whether Hobka's own pages are included.
+// Empty on the public demo (/coloring/), which shows Hobka's pages only. Nobody can add pages from the browser.
+const CFG = /*HOBKA_CONFIG*/null/*END*/ || {};
+const NS = "hobka-coloring:v1:" + (CFG.ns ? CFG.ns + ":" : "");
+const KID = typeof CFG.child === "string" ? CFG.child.slice(0, 20) : "";
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
@@ -247,7 +232,6 @@ const ICON = {
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
-  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>'
 };
 
 /* ================= colors ================= */
@@ -279,7 +263,7 @@ const cloud = (x, y, w) => { const u = w / 10; return `<path d="M${x - 4 * u},${
 const sun = (x, y, r) => circ(x, y, r) + Array.from({ length: 8 }, (_, i) => { const t = i * Math.PI / 4; return `<path d="M${(x + (r + 14) * Math.cos(t)).toFixed(1)},${(y + (r + 14) * Math.sin(t)).toFixed(1)}L${(x + (r + 38) * Math.cos(t)).toFixed(1)},${(y + (r + 38) * Math.sin(t)).toFixed(1)}"/>`; }).join("");
 const wrap = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000"><rect width="800" height="1000" fill="#fff"/><g fill="none" stroke="#2D2024" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="20" width="760" height="960" rx="34"/>${body}</g></svg>`;
 
-const PAGES = [
+const HOBKA_PAGES = [
   { id: "aws", name: "أوس بطل حبكة", level: 2, src: "img/page-aws.png" },
   { id: "mama", name: "مع أمّي", level: 3, src: "img/page-mama.png" },
   { id: "pot", level: 1, name: "أصيص الغيمة", svg: wrap(
@@ -337,10 +321,14 @@ const PAGES = [
     heart(105, 115, 38) + heart(695, 115, 38) + heart(105, 905, 38) + heart(695, 905, 38) + star(400, 935, 26) + star(400, 80, 26)
   ) }
 ];
-const MINE = { id: "mine", name: "صفحتي" };
+// A child's own pages first (uploaded by Hobka's admin), then Hobka's pages unless the admin left them out.
+const OWN = (Array.isArray(CFG.pages) ? CFG.pages : [])
+  .filter((p) => p && typeof p.id === "string" && typeof p.src === "string" && p.src.startsWith("/"))
+  .map((p) => ({ id: p.id, name: String(p.name || "صفحة").slice(0, 40), src: p.src }));
+const PAGES = OWN.concat(CFG.hobka === false && OWN.length ? [] : HOBKA_PAGES);
 const LEVELS = ["", "سهلة", "متوسطة", "صعبة"];
 const levelTag = (n) => n ? `<span class="lvl" aria-label="الصعوبة: ${LEVELS[n]}">${[1, 2, 3].map((i) => `<b class="${i <= n ? "on" : ""}"></b>`).join("")} ${LEVELS[n]}</span>` : "";
-const ORDER_URL = "https://stories.hobka.workers.dev/order";
+const ORDER_URL = CFG.order === false ? "" : typeof CFG.order === "string" ? CFG.order : "https://stories.hobka.workers.dev/order";
 
 /* ================= state ================= */
 const S = { page: null, color: COLORS[0][0], group: GROUPS.some((g) => g.id === store.get(NS + "group")) ? store.get(NS + "group") : GROUPS[0].id, sound: store.get(NS + "sound") !== "0", undo: [] };
@@ -382,56 +370,17 @@ function sparkle(x, y, n = 14) {
 function thumbFor(p) {
   const t = store.get(NS + "thumb:" + p.id);
   if (t) return `<img src="${t}" alt="">`;
-  if (p.id === "mine") return MINE_URL ? `<img src="${MINE_URL}" alt="">` : ICON.upload;
   return p.src ? `<img src="${p.src}" alt="">` : p.svg;
 }
 function renderGallery() {
-  const mine = MINE_URL;
-  const list = PAGES.concat(mine ? [MINE] : []);
-  $("#cards").innerHTML = list.map((p) => `<li><button class="card" data-id="${p.id}"><span class="thumb">${thumbFor(p)}</span>${p.name}${levelTag(p.level)}${store.get(NS + "fill:" + p.id) ? '<span class="badge">بدأنا بها</span>' : ""}</button></li>`).join("") +
-    `<li><button class="card add" id="addBtn"><span class="thumb">${ICON.upload}</span>${mine ? "تبديل صفحتي" : "صفحة من جهازك"}<small>صورة رسمة بخطوط سوداء</small></button></li>`;
+  $("#cards").innerHTML = PAGES.map((p) => `<li><button class="card" data-id="${esc(p.id)}"><span class="thumb">${thumbFor(p)}</span>${esc(p.name)}${levelTag(p.level)}${store.get(NS + "fill:" + p.id) ? '<span class="badge">بدأنا بها</span>' : ""}</button></li>`).join("");
 }
 $("#cards").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   ctx();
-  if (b.id === "addBtn") { $("#file").click(); return; }
-  const p = b.dataset.id === "mine" ? MINE : PAGES.find((x) => x.id === b.dataset.id);
+  const p = PAGES.find((x) => x.id === b.dataset.id);
   if (p) openPage(p);
 });
-$("#file").addEventListener("change", async (e) => {
-  const f = e.target.files && e.target.files[0]; e.target.value = "";
-  if (!f) return;
-  try {
-    const url = await prepUpload(f);
-    if (!(await big.set(NS + "mine", url))) { toast("الصورة كبيرة على ذاكرة المتصفح، جرّبوا صورة أصغر"); return; }
-    MINE_URL = url;
-    store.del(NS + "fill:mine"); store.del(NS + "thumb:mine");
-    renderGallery(); openPage(MINE);
-  } catch { toast("ما قدرنا نفتح هذه الصورة"); }
-});
-// Clean a photo or scan of a coloring page: grey, stretch contrast, downscale. Stored as JPEG to stay small.
-function prepUpload(file) {
-  return new Promise((res, rej) => {
-    const img = new Image(), u = URL.createObjectURL(file);
-    img.onload = () => {
-      const k = Math.min(1, 1100 / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
-      const c = document.createElement("canvas"); c.width = w; c.height = h;
-      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
-      const d = g.getImageData(0, 0, w, h), a = d.data, hist = new Uint32Array(256), L = new Uint8Array(w * h);
-      for (let i = 0, j = 0; i < a.length; i += 4, j++) { const l = (a[i] * 299 + a[i + 1] * 587 + a[i + 2] * 114) / 1000 | 0; L[j] = l; hist[l]++; }
-      let lo = 0, hi = 255, acc = 0; const n = w * h;
-      for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * .02) { lo = v; break; } }
-      acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * .25) { hi = v; break; } }
-      const span = Math.max(1, hi - lo);
-      for (let j = 0, i = 0; j < L.length; j++, i += 4) { const v = Math.max(0, Math.min(255, (L[j] - lo) * 255 / span)); a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
-      g.putImageData(d, 0, 0); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", .9));
-    };
-    img.onerror = () => { URL.revokeObjectURL(u); rej(); };
-    img.src = u;
-  });
-}
-
 /* ================= open a page: rasterise, find regions ================= */
 function loadImage(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
 async function rasterize(p) {
@@ -441,7 +390,7 @@ async function rasterize(p) {
     const blob = new Blob([p.svg.replace("<svg ", `<svg width="${W}" height="${Ht}" `)], { type: "image/svg+xml" });
     const u = URL.createObjectURL(blob); try { img = await loadImage(u); } finally { URL.revokeObjectURL(u); }
   } else {
-    img = await loadImage(p.src || MINE_URL);
+    img = await loadImage(p.src);
     Ht = Math.round(W * img.naturalHeight / img.naturalWidth);
     if (Ht > 1400) { W = Math.round(W * 1400 / Ht); Ht = 1400; }
   }
@@ -515,7 +464,7 @@ function backToGallery() {
   if (G) saveThumb(true);
   G = null; S.page = null;
   $("#paint").hidden = true; $("#gallery").hidden = false; $("#backBtn").hidden = true; $("#undoBtn").hidden = true;
-  $("#title").textContent = "دفتر تلوين حبّوك";
+  $("#title").textContent = TITLE;
   renderGallery();
 }
 
@@ -722,13 +671,13 @@ const esc = (t) => t.replace(/[&<>"']/g, (ch) => "&#" + ch.charCodeAt(0) + ";");
 async function showPicture(done) {
   if (!G) return;
   const file = "hobka-" + S.page.id + ".png";
-  let kid = (store.get(NS + "kid") || "").slice(0, 20), shot = await snapshot(kid), seq = 0;
+  let kid = (store.get(NS + "kid") ?? KID).slice(0, 20), shot = await snapshot(kid), seq = 0;
   modal(`${done ? '<h3 id="mTitle">واو! لوحة رائعة</h3><p>حبّوك فخور بكم. احفظوا اللوحة لتروها لأهلكم وأصدقائكم.</p>' : '<h3 id="mTitle">حفظ اللوحة</h3>'}
     <img class="art" id="art" src="${shot.url}" alt="اللوحة الملوّنة">
     <label class="name">اسم الرسّام أو الرسّامة (يُكتب على اللوحة)<input id="kid" maxlength="20" autocomplete="off" value="${esc(kid)}" placeholder="مثلاً: أوس"></label>
     <p style="font-size:.88rem">إن لم يبدأ التحميل، اضغطوا مطوّلاً على الصورة واختاروا «حفظ الصورة».</p>
     <div class="acts"><button class="btn btn-primary" id="dlBtn">${ICON.save} تحميل الصورة</button><button class="btn btn-secondary" data-close>${done ? "أكمل التلوين" : "إغلاق"}</button></div>
-    ${done ? `<div class="order"><p>هل تريدون قصة من حبكة بطلها طفلكم، باسمه وصورته؟</p><a class="btn btn-secondary" href="${ORDER_URL}" target="_blank" rel="noopener">اطلبوا قصة باسم طفلكم</a></div>` : ""}`);
+    ${done && ORDER_URL ? `<div class="order"><p>هل تريدون قصة من حبكة بطلها طفلكم، باسمه وصورته؟</p><a class="btn btn-secondary" href="${ORDER_URL}" target="_blank" rel="noopener">اطلبوا قصة باسم طفلكم</a></div>` : ""}`);
   let t = 0;
   $("#kid").addEventListener("input", (e) => {
     kid = e.target.value.trim().slice(0, 20); store.set(NS + "kid", kid);
@@ -765,8 +714,11 @@ $("#clearBtn").innerHTML = ICON.trash + " مسح";
 $("#saveBtn").innerHTML = ICON.save + " حفظ";
 $("#doneBtn").innerHTML = ICON.star + " خلّصت!";
 
+const TITLE = KID ? `دفتر تلوين ${KID}` : "دفتر تلوين حبّوك";
+$("#title").textContent = TITLE; if (KID) document.title = TITLE;
+if (KID) $("#hello").textContent = `يلا يا ${KID} نلوّن مع حبّوك!`;
 syncSound(); renderPalette(); renderGallery();
-syncCur(); big.get(NS + "mine").then((v) => { if (v) { MINE_URL = v; if (!G) renderGallery(); } });
+syncCur();
 }
 </script>
 </body>

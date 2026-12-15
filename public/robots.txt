@@ -4,5 +4,6 @@ Disallow: /admin
 Disallow: /d/
 Disallow: /api/
 Disallow: /s/
+Disallow: /c/
 
 Sitemap: https://stories.hobka.workers.dev/sitemap.xml

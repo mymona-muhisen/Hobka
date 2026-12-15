@@ -12,6 +12,7 @@ import { loadCatalog } from '../../../lib/catalog';
 import { orderLines, revenue, profit } from '../../../lib/orderLines';
 import { money } from '../../../lib/pricing';
 import { sanitizeImage } from '../../../lib/image';
+import { colorKey, COLOR_LIMITS, deleteColorFiles, parseColorMeta } from '../../../lib/coloring';
 
 export const prerender = false;
 
@@ -95,6 +96,36 @@ if (Astro.request.method === 'POST') {
       await deleteBookFiles(o.code);
       await d.prepare('UPDATE orders SET book_files = 0, book_at = NULL, updated_at = ? WHERE id = ?').bind(t, o.id).run();
       await logEvent(o.id, 'admin', 'book_deleted', null);
+    } else if (action === 'coloring') {
+      // Coloring book: only the admin adds pages, here. New pictures replace the old ones; the link stays the same.
+      const files = form.getAll('color_pages').filter((f): f is File => typeof f === 'object' && f !== null && 'arrayBuffer' in f && (f as File).size > 0);
+      if (files.length > COLOR_LIMITS.pages) throw new Error(`الحد الأقصى ${COLOR_LIMITS.pages} صفحة.`);
+      const hobka = form.get('color_hobka') === '1';
+      const names = String(form.get('color_names') ?? '').split('\n').map((x) => x.trim().slice(0, 40)).slice(0, COLOR_LIMITS.pages);
+      let count = o.color_at ? o.color_files : 0;
+      let v = parseColorMeta(o.color_meta)?.v || Date.now().toString(36);
+      if (files.length) {
+        const clean = [];
+        for (let i = 0; i < files.length; i++) {
+          if (files[i].size > COLOR_LIMITS.pageBytes) throw new Error(`الصفحة ${i + 1} أكبر من 3 ميغابايت.`);
+          const c = sanitizeImage(await files[i].arrayBuffer());
+          if (!c) throw new Error(`الصفحة ${i + 1} ليست صورة سليمة (JPG أو PNG أو WebP).`);
+          clean.push(c);
+        }
+        await deleteColorFiles(o.code);
+        for (let i = 0; i < clean.length; i++) await env.PHOTOS.put(colorKey(o.code, i), clean[i].buf, { metadata: { type: clean[i].type } });
+        count = clean.length;
+        v = Date.now().toString(36);
+      }
+      if (!count && !hobka) throw new Error('أضيفي صفحة تلوين واحدة على الأقل، أو أبقي صفحات حبكة في الدفتر.');
+      const token = o.color_token ?? newToken();
+      const meta = JSON.stringify({ names: names.slice(0, count), hobka, v });
+      await d.prepare('UPDATE orders SET color_token = ?, color_files = ?, color_at = ?, color_meta = ?, updated_at = ? WHERE id = ?').bind(token, count, t, meta, t, o.id).run();
+      await logEvent(o.id, 'admin', 'color_uploaded', `${count} صفحة خاصة${hobka ? ' + صفحات حبكة' : ''}`);
+    } else if (action === 'delete_coloring') {
+      await deleteColorFiles(o.code);
+      await d.prepare('UPDATE orders SET color_files = 0, color_at = NULL, color_meta = NULL, updated_at = ? WHERE id = ?').bind(t, o.id).run();
+      await logEvent(o.id, 'admin', 'color_deleted', null);
     } else if (action === 'delivery') {
       const g = (k: string, max: number) => String(form.get(k) ?? '').trim().slice(0, max);
       const gid = g('governorate', 40);
@@ -115,6 +146,7 @@ if (Astro.request.method === 'POST') {
         cursor = page.list_complete ? undefined : page.cursor;
       } while (cursor);
       await deleteBookFiles(o.code);
+      await deleteColorFiles(o.code);
       await d.batch([d.prepare('DELETE FROM order_events WHERE order_id = ?').bind(o.id), d.prepare('DELETE FROM orders WHERE id = ?').bind(o.id)]);
       return Astro.redirect(`/admin?ok=${encodeURIComponent(`حُذف الطلب ${o.code} وكل صوره ✓`)}`, 303);
     } else if (action === 'delete_photos') {
@@ -141,6 +173,8 @@ const gov = governorates.find((g) => g.id === o.governorate);
 const { results: events } = await d.prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC LIMIT 50').bind(o.id).all<{ at: string; actor: string; type: string; note: string | null }>();
 const draftLink = `${Astro.url.origin}/d/${o.token}`;
 const bookLink = o.book_token && o.book_files > 0 ? `${Astro.url.origin}/s/${o.book_token}/` : '';
+const colorMeta = o.color_at ? parseColorMeta(o.color_meta) : null;
+const colorLink = colorMeta && o.color_token ? `${Astro.url.origin}/c/${o.color_token}/` : '';
 const phoneIntl = toIntl(o.phone);
 const fmt = (iso: string) => new Date(iso).toLocaleString('ar-SY', { timeZone: 'Asia/Damascus', dateStyle: 'medium', timeStyle: 'short' });
 const created = Date.parse(o.created_at);
@@ -153,6 +187,7 @@ const msgs = lang === 'en'
       pay: `Thank you for approving the look 💛\nOrder ${o.code}\nTotal: ${money(o.total, 'en')}${shippingOnDelivery && !o.shipping ? ' (shipping is paid to the courier on delivery)' : ''}\n${payment.instructions.en}\nWe start printing as soon as payment arrives.`,
       shipped: `Good news! Order ${o.code} is on its way to you 📦`,
       book: `Hello ${o.parent_name} 🌸\n${child ? `${child.name}'s interactive book is ready 📖` : 'Your interactive book is ready 📖'}\nOpen it here:\n${bookLink}\nIt works on a phone, and it's even nicer on a big screen.`,
+      color: `Hello ${o.parent_name} 🌸\n${child ? `${child.name}'s coloring book is ready 🎨` : 'Your coloring book is ready 🎨'}\nPick a colour and tap any part of the drawing to fill it:\n${colorLink}\nIt works on a phone or tablet, and the coloring is saved on the same device.`,
     }
   : {
       confirm: `مرحباً ${o.parent_name} 🌸\nوصلنا طلبك ${o.code} ✅\nنرسم شخصية طفلك وسنرسل لك شكله خلال ${timing.draftDays.ar} لتوافق عليه.`,
@@ -160,8 +195,9 @@ const msgs = lang === 'en'
       pay: `شكراً لموافقتك على شكل طفلك 💛\nالطلب ${o.code}\nالمبلغ: ${money(o.total, 'ar')}${shippingOnDelivery && !o.shipping ? ' (الشحن يُدفع لشركة التوصيل عند الاستلام)' : ''}\n${payment.instructions.ar}\nنبدأ الطباعة فور وصول الدفعة.`,
       shipped: `خبر جميل! طلبك ${o.code} في الطريق إليك 📦`,
       book: `مرحباً ${o.parent_name} 🌸\n${child ? `كتاب ${child.name} التفاعلي جاهز 📖` : 'الكتاب التفاعلي جاهز 📖'}\nافتحه من هنا:\n${bookLink}\nيعمل على الهاتف، والتجربة أجمل على شاشة كبيرة.`,
+      color: `مرحباً ${o.parent_name} 🌸\n${child ? `دفتر تلوين ${child.name} جاهز 🎨` : 'دفتر التلوين جاهز 🎨'}\nيختار طفلك لوناً ويضغط على أي جزء من الرسمة فيتلوّن:\n${colorLink}\nيعمل على الهاتف والتابلت، ويُحفظ التلوين على نفس الجهاز.`,
     };
-const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', status: 'تغيير الحالة', draft_sent: 'أُرسل شكل الطفل', draft_images: 'رسومات الشخصية', approved: 'وافق الأهل على الشكل', changes_requested: 'طلب الأهل تعديلاً', photos_deleted: 'حُذفت الصور', shipping: 'تعديل كلفة الشحن', delivery_edit: 'تعديل بيانات التوصيل', book_uploaded: 'رُفع الكتاب التفاعلي', book_deleted: 'حُذف الكتاب التفاعلي' };
+const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', status: 'تغيير الحالة', draft_sent: 'أُرسل شكل الطفل', draft_images: 'رسومات الشخصية', approved: 'وافق الأهل على الشكل', changes_requested: 'طلب الأهل تعديلاً', photos_deleted: 'حُذفت الصور', shipping: 'تعديل كلفة الشحن', delivery_edit: 'تعديل بيانات التوصيل', book_uploaded: 'رُفع الكتاب التفاعلي', book_deleted: 'حُذف الكتاب التفاعلي', color_uploaded: 'جُهّز دفتر التلوين', color_deleted: 'حُذف دفتر التلوين' };
 ---
 <Admin title={o.code}>
   <p><a href="/admin">→ كل الطلبات</a></p>
@@ -270,6 +306,41 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
           <form method="post" onsubmit="return confirm('حذف الكتاب التفاعلي؟ سيتوقف الرابط عن العمل.')">
             <input type="hidden" name="action" value="delete_book" />
             <button class="abtn danger" type="submit">احذفي الكتاب</button>
+          </form>
+        )}
+      </section>
+
+      <section class="apanel" id="coloring">
+        <h2>دفتر التلوين (رابط خاص للطفل)</h2>
+        {colorLink ? (
+          <>
+            <p>الدفتر جاهز: {o.color_files} صفحة خاصة{colorMeta!.hobka ? ' + صفحات حبكة' : ''} · {fmt(o.color_at!)}</p>
+            <p class="link">الرابط الخاص: <a href={colorLink} target="_blank" class="ltr">/c/{o.color_token!.slice(0, 8)}…/</a></p>
+            <div class="row wrap">
+              <button class="abtn" type="button" data-copy={colorLink}>انسخي الرابط</button>
+              <a class="abtn wa" target="_blank" rel="noopener" href={waLink(phoneIntl, msgs.color)}><Icon name="chat" />إرسال الرابط على واتساب</a>
+            </div>
+          </>
+        ) : <p class="muted">لا يوجد دفتر تلوين لهذا الطلب بعد. رابط التجربة العام للجميع: <a href="/coloring/" target="_blank" class="ltr">/coloring/</a></p>}
+        <form method="post" enctype="multipart/form-data" id="color-form">
+          <input type="hidden" name="action" value="coloring" />
+          <div class="afield">
+            <label for="cp">صفحات تلوين خاصة بالطفل: رسمات بخطوط سوداء على خلفية بيضاء (JPG أو PNG أو WebP، حتى {COLOR_LIMITS.pages} صفحة){colorLink && o.color_files > 0 ? '. اختيار صور جديدة يستبدل الصفحات الحالية، وتركه فارغاً يبقيها' : ''}</label>
+            <input id="cp" name="color_pages" type="file" multiple accept="image/jpeg,image/png,image/webp" />
+          </div>
+          <div class="afield">
+            <label for="cn">أسماء الصفحات بترتيب أسماء الملفات، اسم في كل سطر (اختياري)</label>
+            <textarea id="cn" name="color_names" rows="3" maxlength="900">{colorMeta?.names.join('\n') ?? ''}</textarea>
+          </div>
+          <label class="cb"><input type="checkbox" name="color_hobka" value="1" checked={colorMeta ? colorMeta.hobka : true} />أضيفي صفحات حبكة الجاهزة (أوس، مع أمّي، وغيرها) بعد صفحاته</label>
+          <button class="abtn primary" type="submit">{colorLink ? 'احفظي الدفتر (الرابط نفسه يبقى)' : 'جهّزي الدفتر وأنشئي الرابط'}</button>
+          <p class="muted" id="color-progress" aria-live="polite"></p>
+        </form>
+        <p class="muted small">الرابط سري ولا يظهر في محركات البحث. لا يستطيع الأهل ولا الطفل إضافة صور إلى الدفتر: الصفحات تُرفع من هنا فقط. اسم الطفل يظهر في عنوان الدفتر ويُكتب على لوحته.</p>
+        {colorLink && (
+          <form method="post" onsubmit="return confirm('حذف دفتر التلوين؟ سيتوقف الرابط عن العمل.')">
+            <input type="hidden" name="action" value="delete_coloring" />
+            <button class="abtn danger" type="submit">احذفي دفتر التلوين</button>
           </form>
         )}
       </section>
@@ -444,6 +515,41 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
     location.href = (r.url || location.pathname) + '#book';
   });
 
+  // Coloring pages: shrink in the browser (longest side 1600 px) on a white background, so transparent PNGs keep their lines.
+  const colorForm = document.getElementById('color-form') as HTMLFormElement | null;
+  colorForm?.addEventListener('submit', async (e) => {
+    const input = colorForm.querySelector<HTMLInputElement>('input[name="color_pages"]')!;
+    if (!input.files?.length) return;
+    e.preventDefault();
+    const prog = document.getElementById('color-progress')!;
+    const btn = colorForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    btn.disabled = true;
+    const fd = new FormData();
+    for (const [k, v] of new FormData(colorForm).entries()) if (k !== 'color_pages') fd.append(k, v);
+    const files = Array.from(input.files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    try {
+      for (let i = 0; i < files.length; i++) {
+        prog.textContent = `نجهّز الصفحة ${i + 1} من ${files.length}…`;
+        const bmp = await createImageBitmap(files[i]);
+        const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+        const g = c.getContext('2d')!;
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(bmp, 0, 0, c.width, c.height);
+        const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.9));
+        fd.append('color_pages', blob, `c${String(i).padStart(3, '0')}.jpg`);
+      }
+    } catch {
+      prog.textContent = 'تعذّر فتح إحدى الصور. جرّبي صورة JPG أو PNG.';
+      btn.disabled = false;
+      return;
+    }
+    prog.textContent = 'نرفع الصفحات…';
+    const r = await fetch(location.pathname, { method: 'POST', body: fd });
+    location.href = (r.url || location.pathname) + '#coloring';
+  });
+
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'نُسخ الرابط ✓'; } catch { prompt('انسخي الرابط:', b.dataset.copy!); }
   }));
@@ -486,5 +592,7 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
   .fb { border: 2px solid #ffcf8a; }
   .link { margin-top: 0.75rem; font-size: 0.92rem; }
   .small { font-size: 0.85rem; }
+  .cb { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0.75rem; }
+  .cb input { width: 18px; height: 18px; accent-color: var(--color-brand); }
   @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

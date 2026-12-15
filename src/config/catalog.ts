@@ -98,8 +98,17 @@ export const digitalBook = {
   /** رابط كتاب المثال (مجلد public/book-demo). فارغ = لا يظهر زر المثال */
   demoUrl: '/book-demo/',
 };
+/**
+ * دفتر التلوين الرقمي: منتج رقمي ثانٍ. لا شحن ولا قصة: صفحات تلوين لطفلك يرفعها الأدمن من صفحة الطلب،
+ * ويصل الدفتر رابطاً خاصاً على واتساب. زر «جرّب مثالاً» يفتح الدفتر العام /coloring/.
+ */
+export const COLOR_BOX = 'coloring';
+export const coloringBook = { demoUrl: '/coloring/' };
+/** كل المنتجات الرقمية (لا شحن ولا عنوان ولا إضافات) */
+export const DIGITAL_BOXES: readonly string[] = [DIGITAL_BOX, COLOR_BOX];
+export const isDigitalBox = (id: string | null | undefined) => !!id && DIGITAL_BOXES.includes(id);
 /** منتجات أُضيفت بعد أول تشغيل: تُنسخ إلى قاعدة البيانات مرة واحدة إن لم تكن موجودة (ولو محذوفة) */
-export const laterDefaults = { items: ['ibook'], boxes: [DIGITAL_BOX] };
+export const laterDefaults = { items: ['ibook', 'coloring'], boxes: [DIGITAL_BOX, COLOR_BOX] };
 
 export const defaultItems: Record<ItemId, Item> = {
   story: {
@@ -190,6 +199,17 @@ export const defaultItems: Record<ItemId, Item> = {
     addonPrice: null,
     standalone: false,
   },
+  coloring: {
+    id: 'coloring',
+    cost: 0,
+    sort: 10,
+    name: { ar: 'دفتر التلوين الرقمي', en: 'Digital coloring book' },
+    desc: { ar: 'صفحات تلوين لطفلك مع حبّوك، يلوّنها بلمسة إصبع على الهاتف أو الجهاز اللوحي، ويحفظ رسوماته.', en: 'Coloring pages for your child with Habbouk, filled with a tap on a phone or tablet, with their drawings saved.' },
+    personalized: true,
+    status: 'available',
+    addonPrice: null,
+    standalone: false,
+  },
   newspaper: {
     id: 'newspaper',
     cost: 0, // PLACEHOLDER
@@ -244,6 +264,16 @@ export const defaultBoxes: Box[] = [
     includes: ['ibook'],
     status: 'available',
     sort: 4,
+  },
+  {
+    id: COLOR_BOX,
+    name: { ar: 'دفتر التلوين الرقمي', en: 'Digital coloring book' },
+    tagline: { ar: 'يلوّن فيه طفلك بإصبعه مع حبّوك، ويصلك رابطاً على واتساب بلا شحن', en: 'Your child colors with Habbouk using a finger, sent as a link on WhatsApp, no shipping' },
+    price: 5.5,
+    cost: 0,
+    includes: ['coloring'],
+    status: 'available',
+    sort: 5,
   },
 ];
 

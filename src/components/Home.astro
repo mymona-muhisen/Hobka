@@ -2,7 +2,7 @@
 import Icon from './Icon.astro';
 import heart from '../assets/heart.svg?raw';
 import { ui, path, fill } from '../i18n/ui';
-import { contact, photoRetentionDays, shippingOnDelivery, DIGITAL_BOX, digitalBook, type Lang } from '../config/catalog';
+import { contact, photoRetentionDays, shippingOnDelivery, DIGITAL_BOX, COLOR_BOX, digitalBook, coloringBook, isDigitalBox, type Lang } from '../config/catalog';
 import { offLabel, type SaleCatalog, type SaleBox, type SaleItem } from '../lib/occasion';
 import { siteImg } from '../lib/siteImages';
 import { money, activeBoxes, productImage } from '../lib/pricing';
@@ -12,8 +12,10 @@ interface Props { lang: Lang; catalog: SaleCatalog }
 const { lang, catalog } = Astro.props;
 const items = catalog.items;
 const allBoxes = activeBoxes(catalog) as SaleBox[];
-const boxes = allBoxes.filter((b) => b.id !== DIGITAL_BOX);
+const boxes = allBoxes.filter((b) => !isDigitalBox(b.id));
 const digital = allBoxes.find((b) => b.id === DIGITAL_BOX);
+const colorBox = allBoxes.find((b) => b.id === COLOR_BOX);
+const colorImg = colorBox ? productImage('box', colorBox) : null; // the product photo from /admin/products, else a Habbouk coloring page
 const t = ui[lang];
 const settings = await getSettings(Astro.locals);
 const { timing } = settings;
@@ -48,7 +50,7 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
       </div>
       <div class="actions hero-kinds">
         <a class="btn btn-secondary" href="#boxes"><Icon name="gift" />{t.hero.physical}</a>
-        {digital && <a class="btn btn-secondary" href="#digital"><Icon name="phone" />{t.hero.digitalBtn}<span class="badge">{t.digital.badge}</span></a>}
+        {(digital || colorBox) && <a class="btn btn-secondary" href={digital ? '#digital' : '#coloring'}><Icon name="phone" />{t.hero.digitalBtn}<span class="badge">{t.digital.badge}</span></a>}
       </div>
       <p class="hero-note"><Icon name="check" />{t.hero.note}</p>
     </div>
@@ -130,6 +132,27 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
             <a class="btn btn-secondary" href={`${orderHref}?format=digital`}>{t.digital.order}</a>
           </div>
           {digitalBook.demoUrl && <p class="dg-note muted">{t.digital.note}</p>}
+        </div>
+      </div>
+    )}
+
+    {colorBox && (
+      <div class="digital coloring-card" id="coloring">
+        <div class="dg-media" aria-hidden="true">
+          <div class:list={['dg-phone', { 'cl-page': !colorImg }]}>
+            <img src={colorImg ?? '/coloring/img/page-aws.png'} alt="" loading="lazy" width="480" height="480" />
+          </div>
+        </div>
+        <div class="dg-body">
+          <span class="badge dg-badge">{t.digital.badge}</span>
+          <h3>{colorBox.name[lang]}</h3>
+          <p>{t.coloring.text}</p>
+          <p class="price dg-price">{colorBox.was && <s class="was"><span class="sr-only">{wasLabel} </span>{money(colorBox.was, lang)}</s>}<span>{money(colorBox.price, lang)}</span><small>{t.digital.price}</small></p>
+          <div class="actions dg-actions">
+            <a class="btn btn-primary" href={coloringBook.demoUrl} target="_blank" rel="noopener"><Icon name="book" />{t.coloring.demo}</a>
+            <a class="btn btn-secondary" href={`${orderHref}?box=${COLOR_BOX}`}>{t.coloring.order}</a>
+          </div>
+          <p class="dg-note muted">{t.coloring.note}</p>
         </div>
       </div>
     )}
@@ -331,6 +354,9 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
   .dg-actions { margin-top: var(--space-4); }
   .dg-actions :global(svg) { width: 20px; height: 20px; }
   .dg-note { font-size: 0.92rem; margin: var(--space-3) 0 0; }
+  .coloring-card { background: linear-gradient(135deg, var(--color-white), var(--color-rose-soft)); }
+  .cl-page { background: #fff; }
+  .cl-page img { object-fit: contain; }
   @media (max-width: 760px) { .digital { grid-template-columns: 1fr; } .dg-phone { width: min(70%, 240px); } }
   .standalone { margin-top: var(--space-12); background: var(--color-sage); border-radius: var(--radius-xl); padding: var(--space-8); }
   .sa-head { display: flex; align-items: center; gap: var(--space-6); margin-bottom: var(--space-6); }

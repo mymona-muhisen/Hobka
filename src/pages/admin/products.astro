@@ -5,9 +5,10 @@ import { loadCatalog, saveProduct, deleteProduct } from '../../lib/catalog';
 import { money, productImage } from '../../lib/pricing';
 import { env } from '../../lib/db';
 import { sanitizeImage } from '../../lib/image';
-import { DIGITAL_BOX, type Box, type Item } from '../../config/catalog';
+import { DIGITAL_BOX, COLOR_BOX, type Box, type Item } from '../../config/catalog';
 
 const DIGITAL_ITEM = 'ibook';
+const COLOR_ITEM = 'coloring';
 
 export const prerender = false;
 
@@ -85,8 +86,9 @@ if (Astro.request.method === 'POST') {
         if (cat.boxes.some((b) => b.id === id) || cat.deleted.has(`box:${id}`)) id = `${id.slice(0, 22)}-${randId().slice(2)}`;
       } else if (!cat.boxes.some((b) => b.id === id)) throw new Error('الصندوق غير موجود.');
       const includes = f.getAll('includes').map(String).filter((x) => cat.items[x]);
-      // every printed box contains the story; the digital box holds only the interactive book
+      // every printed box contains the story; the digital box holds only the interactive book, the coloring book only its pages
       if (id === DIGITAL_BOX) { if (!includes.includes(DIGITAL_ITEM) && cat.items[DIGITAL_ITEM]) includes.unshift(DIGITAL_ITEM); }
+      else if (id === COLOR_BOX) { if (!includes.includes(COLOR_ITEM) && cat.items[COLOR_ITEM]) includes.unshift(COLOR_ITEM); }
       else if (!includes.includes('story')) includes.unshift('story');
       const box: Box = {
         id,
@@ -144,6 +146,7 @@ const statusLabel = { available: 'متاح', soon: 'قريباً', hidden: 'مخ
         <label>الاسم (إنجليزي)<input name="name_en" value={b.name.en} dir="ltr" /></label>
         <label class="wide">الوصف القصير (عربي)<input name="tagline_ar" value={b.tagline.ar} /></label>
         <label class="wide">الوصف القصير (إنجليزي)<input name="tagline_en" value={b.tagline.en} dir="ltr" /></label>
+        {b.id === COLOR_BOX && <p class="muted wide">منتج رقمي: يظهر في الرئيسية بسعره وصورته هنا مع زر «جرّب مثالاً» (/coloring/). بلا صورة تظهر صفحة تلوين من حبّوك. صفحات كل طفل ترفعينها من صفحة طلبه، قسم «دفتر التلوين».</p>}
         <label>السعر ${b.id === DIGITAL_BOX && <span class="muted"> (نفس سعر منتج «الكتاب الرقمي التفاعلي»، يتغيّران معاً)</span>}<input name="price" type="number" step="0.5" min="0" value={b.price} required /></label>
         <label>التكلفة $<input name="cost" type="number" step="0.01" min="0" value={b.cost ?? 0} /></label>
         <label>الترتيب<input name="sort" type="number" step="1" min="0" value={b.sort} /></label>

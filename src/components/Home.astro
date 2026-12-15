@@ -7,6 +7,7 @@ import { offLabel, type SaleCatalog, type SaleBox, type SaleItem } from '../lib/
 import { siteImg } from '../lib/siteImages';
 import { money, activeBoxes, productImage } from '../lib/pricing';
 import { getSettings, activeValues } from '../lib/settings';
+import { loadGame, publicGame } from '../lib/game';
 
 interface Props { lang: Lang; catalog: SaleCatalog }
 const { lang, catalog } = Astro.props;
@@ -36,6 +37,10 @@ const hero = img('hero'), seedling = img('seedling'), surprise = img('surprise')
 const gKit = img('gallery-kit'), gGirl = img('gallery-girl'), gDoctor = img('gallery-doctor'), gGift = img('gallery-gift');
 const occ = catalog.occasion;
 const wasLabel = lang === 'ar' ? 'بدلاً من' : 'instead of';
+// the group card game at /game (cards are edited in /admin/game); shown only while it has a deck to draw from
+const game = publicGame(await loadGame());
+const gameReady = game.sections.some((s) => s.mode === 'pick');
+const hasDigital = !!(digital || colorBox || gameReady);
 const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalone && i.status === 'available' && i.addonPrice !== null).sort((a, b) => a.sort - b.sort);
 ---
 <!-- Hero -->
@@ -50,7 +55,7 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
       </div>
       <div class="actions hero-kinds">
         <a class="btn btn-secondary" href="#boxes"><Icon name="gift" />{t.hero.physical}</a>
-        {(digital || colorBox) && <a class="btn btn-secondary" href={digital ? '#digital' : '#coloring'}><Icon name="phone" />{t.hero.digitalBtn}<span class="badge">{t.digital.badge}</span></a>}
+        {hasDigital && <a class="btn btn-secondary" href="#digital-products"><Icon name="phone" />{t.hero.digitalBtn}<span class="badge">{t.digital.badge}</span></a>}
       </div>
       <p class="hero-note"><Icon name="check" />{t.hero.note}</p>
     </div>
@@ -76,10 +81,20 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
   </div>
 </section>
 
-<!-- Boxes -->
+<!-- Shop map: the three kinds of products, in the order they appear below -->
+<nav class="shop-map" aria-label={t.shop.label}>
+  <div class="container sm-grid">
+    <a href="#boxes" class="sm-item"><span class="sm-n">1</span><span><strong>{t.shop.boxes}</strong><small>{t.shop.boxesSub}</small></span></a>
+    {hasDigital && <a href="#digital-products" class="sm-item"><span class="sm-n">2</span><span><strong>{t.shop.digital}</strong><small>{t.shop.digitalSub}</small></span></a>}
+    {standalone.length > 0 && <a href="#standalone" class="sm-item"><span class="sm-n">{hasDigital ? 3 : 2}</span><span><strong>{t.standalone.title}</strong><small>{t.shop.standaloneSub}</small></span></a>}
+  </div>
+</nav>
+
+<!-- 1. Story boxes -->
 <section class="section" id="boxes">
   <div class="container">
     <div class="section-head center">
+      <p class="kicker"><span class="sm-n">1</span>{t.shop.boxes}</p>
       <h2>{t.boxes.title}</h2>
       <p>{t.boxes.sub}</p>
     </div>
@@ -114,7 +129,18 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
       {shownValues.map((v) => <span class="vchip"><Icon name={v.icon} />{v.name[lang]}</span>)}
       <a href={orderHref} class="vl-more">{moreText}</a>
     </div>
+  </div>
+</section>
 
+<!-- 2. Digital products -->
+{hasDigital && (
+<section class="section digital-sec" id="digital-products">
+  <div class="container">
+    <div class="section-head center">
+      <p class="kicker"><span class="sm-n">2</span>{t.shop.digital}</p>
+      <h2>{t.shop.digitalTitle}</h2>
+      <p>{t.shop.digitalText}</p>
+    </div>
     {digital && (
       <div class="digital" id="digital">
         <div class="dg-media" aria-hidden="true">
@@ -157,15 +183,36 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
       </div>
     )}
 
-    {standalone.length > 0 && (
-      <div class="standalone" id="standalone">
-        <div class="sa-head">
-          <img src={seedling.src} width={seedling.w} height={seedling.h} alt="" loading="lazy" class="st-img" />
-          <div>
-            <h3>{t.standalone.title}</h3>
-            <p class="muted">{t.standalone.sub}</p>
+    {gameReady && (
+      <div class="digital game-card" id="game">
+        <div class="dg-media" aria-hidden="true">
+          <div class="dg-phone gm-face"><img src="/game/two.png" alt="" loading="lazy" width="320" height="280" /></div>
+        </div>
+        <div class="dg-body">
+          <span class="badge dg-badge">{t.digital.badge}</span>
+          <h3>{game.title}</h3>
+          <p>{t.game.text}</p>
+          <p class="gm-facts"><span>{fill(t.game.players, { min: game.minPlayers, max: game.maxPlayers })}</span><span>{t.game.ages}</span><span>{t.game.where}</span></p>
+          <div class="actions dg-actions">
+            <a class="btn btn-primary" href="/game"><Icon name="hands" />{t.game.play}</a>
           </div>
         </div>
+      </div>
+    )}
+  </div>
+</section>
+)}
+
+<!-- 3. Single products -->
+{standalone.length > 0 && (
+<section class="section standalone-sec" id="standalone">
+  <div class="container">
+    <div class="section-head center">
+      <p class="kicker"><span class="sm-n">{hasDigital ? 3 : 2}</span>{t.standalone.title}</p>
+      <h2>{t.shop.standaloneTitle}</h2>
+      <p>{t.standalone.sub}</p>
+    </div>
+      <div class="standalone">
         <ul class="sa-grid">
           {standalone.map((s) => (
             <li class="sa-card">
@@ -190,9 +237,9 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
           ))}
         </ul>
       </div>
-    )}
   </div>
 </section>
+)}
 
 <!-- How it works -->
 <section class="section how" id="how">
@@ -422,6 +469,28 @@ const standalone = (Object.values(items) as SaleItem[]).filter((i) => i.standalo
   .final p { color: #f6dce4; font-size: 1.15rem; }
   .final .btn-primary { background: var(--color-rose); color: var(--color-brand-dark); box-shadow: 0 6px 0 #c48b9c; }
   .final .btn-primary:hover { background: #fff; }
+  /* shop map + numbered section labels */
+  .shop-map { background: var(--color-white); border-block: 1px solid var(--color-border); }
+  .sm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); padding-block: var(--space-4); }
+  .sm-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); border: 2px solid var(--color-border); background: var(--color-paper); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+  .sm-item:hover { border-color: var(--color-brand); transform: translateY(-2px); }
+  .sm-item strong { display: block; color: var(--color-brand-dark); font-size: 1.05rem; }
+  .sm-item small { display: block; color: var(--color-muted); font-size: .88rem; line-height: 1.4; }
+  .sm-n { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--color-brand); color: #fff; display: inline-grid; place-items: center; font-weight: 800; font-size: 1rem; }
+  .kicker { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 800; color: var(--color-brand); font-size: 1rem !important; margin: 0 0 var(--space-2); }
+  .kicker .sm-n { width: 28px; height: 28px; font-size: .9rem; }
+  #boxes, #digital-products, #standalone { scroll-margin-top: 80px; }
+  .digital-sec { background: var(--color-white); }
+  .digital-sec .section-head { margin-bottom: var(--space-8); }
+  .digital-sec .section-head + .digital { margin-top: 0; }
+  .digital-sec .digital + .digital { margin-top: var(--space-8); }
+  .standalone-sec .section-head { margin-bottom: var(--space-8); }
+  .standalone-sec .standalone { margin-top: 0; }
+  .game-card { background: linear-gradient(135deg, #fbe3ea, var(--color-white)); }
+  .gm-face { background: #771427; display: grid; place-items: center; }
+  .gm-face img { width: 62%; height: auto; object-fit: contain; }
+  .gm-facts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
+  .gm-facts span { background: var(--color-white); border: 1px solid var(--color-border); border-radius: 999px; padding: .25rem .8rem; font-size: .92rem; font-weight: 700; color: var(--color-brand-dark); }
   .final-heart { display: block; width: 70px; margin: 0 auto var(--space-4); color: var(--color-rose); }
   .final-heart :global(svg) { width: 100%; height: auto; }
 

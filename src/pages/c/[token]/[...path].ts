@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { db, env } from '../../../lib/db';
-import { colorKey, coloringHtml, parseColorMeta } from '../../../lib/coloring';
+import { colorKey, coloringHtml, parseColorMeta, loadPubPages, pubConfig } from '../../../lib/coloring';
 import type { ChildInput } from '../../../lib/order';
 
 /*
@@ -16,7 +16,7 @@ export const GET: APIRoute = async ({ params, url }) => {
   if (!/^[A-Za-z0-9_-]{30,64}$/.test(token)) return notFound();
   const rest = String(params.path ?? '');
   if (!rest && !url.pathname.endsWith('/')) return new Response(null, { status: 301, headers: { Location: `${url.pathname}/` } });
-  const pageNo = rest.match(/^p\/(\d{1,2})$/);
+  const pageNo = rest.match(/^p\/(\d{1,4})$/);
   if (rest && !pageNo) return notFound();
 
   const d = await db();
@@ -24,13 +24,13 @@ export const GET: APIRoute = async ({ params, url }) => {
     .prepare('SELECT code, child, color_files, color_meta FROM orders WHERE color_token = ? AND color_at IS NOT NULL')
     .bind(token)
     .first<{ code: string; child: string | null; color_files: number; color_meta: string | null }>();
-  const meta = o && parseColorMeta(o.color_meta);
+  const meta = o && parseColorMeta(o.color_meta, o.color_files);
   if (!o || !meta) return notFound();
 
   if (pageNo) {
-    const n = Number(pageNo[1]);
-    if (n >= o.color_files) return notFound();
-    const { value, metadata } = await env.PHOTOS.getWithMetadata<{ type?: string }>(colorKey(o.code, n), 'arrayBuffer');
+    const k = Number(pageNo[1]);
+    if (!meta.keys.includes(k)) return notFound();
+    const { value, metadata } = await env.PHOTOS.getWithMetadata<{ type?: string }>(colorKey(o.code, k), 'arrayBuffer');
     if (!value) return notFound();
     const type = metadata?.type && /^image\/(jpeg|png|webp)$/.test(metadata.type) ? metadata.type : 'image/jpeg';
     // the address carries the upload version (?v=), so a new upload is fetched fresh
@@ -39,11 +39,12 @@ export const GET: APIRoute = async ({ params, url }) => {
 
   let child = '';
   try { child = o.child ? String((JSON.parse(o.child) as ChildInput).name ?? '').trim().slice(0, 20) : ''; } catch {}
-  const pages = Array.from({ length: o.color_files }, (_, n) => ({
-    id: `${meta.v}-${n}`,
+  const pages = meta.keys.map((k, n) => ({
+    id: `${meta.v}-${k}`,
     name: meta.names[n]?.trim().slice(0, 40) || `صفحة ${n + 1}`,
-    src: `/c/${token}/p/${n}?v=${meta.v}`,
+    src: `/c/${token}/p/${k}?v=${meta.v}`,
   }));
-  const html = coloringHtml({ ns: token.slice(0, 12), child, hobka: meta.hobka, order: false, pages });
+  const hobkaPages = meta.hobka ? pubConfig(await loadPubPages()) : [];
+  const html = coloringHtml({ ns: token.slice(0, 12), child, hobka: meta.hobka, order: false, pages, hobkaPages });
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
 };

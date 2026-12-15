@@ -1,0 +1,158 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { sameOrigin } from '../../lib/auth';
+import { env } from '../../lib/db';
+import { sanitizeImage } from '../../lib/image';
+import { BUILTIN_PAGES, COLOR_LIMITS, defaultPubPages, loadPubPages, pubKey, resetPubPages, savePubPages, type PubPage } from '../../lib/coloring';
+
+/*
+ * Hobka's own coloring pages: the public demo (/coloring/) and, unless the admin left them out, every child's book.
+ * Built-in drawings can be renamed, replaced by a picture or deleted; new pictures can be added.
+ */
+export const prerender = false;
+
+const MAX_PAGES = 30;
+let error = '';
+const flash = Astro.url.searchParams.get('ok') ?? '';
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
+const newV = () => Date.now().toString(36);
+
+if (Astro.request.method === 'POST') {
+  if (!sameOrigin(Astro.request)) return new Response('Forbidden', { status: 403 });
+  const f = await Astro.request.formData();
+  const action = String(f.get('action') ?? '');
+  try {
+    const list = await loadPubPages();
+    const picture = async (file: FormDataEntryValue | null, label: string) => {
+      if (!(typeof file === 'object' && file !== null && 'arrayBuffer' in file && (file as File).size > 0)) return null;
+      if ((file as File).size > COLOR_LIMITS.pageBytes) throw new Error(`${label} أكبر من 3 ميغابايت.`);
+      const c = sanitizeImage(await (file as File).arrayBuffer());
+      if (!c) throw new Error(`${label} ليست صورة سليمة (JPG أو PNG أو WebP).`);
+      return c;
+    };
+    let ok = 'تم الحفظ ✓';
+    if (action === 'add') {
+      const files = f.getAll('pages');
+      const names = String(f.get('names') ?? '').split('\n').map((x) => x.trim().slice(0, 40));
+      const clean = [];
+      for (let i = 0; i < files.length; i++) { const c = await picture(files[i], `الصورة ${i + 1}`); if (c) clean.push(c); }
+      if (!clean.length) throw new Error('اختاري صورة واحدة على الأقل.');
+      if (list.length + clean.length > MAX_PAGES) throw new Error(`الحد الأقصى ${MAX_PAGES} صفحة في دفتر حبكة.`);
+      for (let i = 0; i < clean.length; i++) {
+        const page: PubPage = { id: newId(), name: names[i] || `صفحة ${list.length + 1}`, v: newV() + i };
+        await env.PHOTOS.put(pubKey(page.id, page.v!), clean[i].buf, { metadata: { type: clean[i].type } });
+        list.push(page);
+      }
+      await savePubPages(list);
+      ok = clean.length === 1 ? 'أُضيفت الصفحة ✓' : `أُضيفت ${clean.length} صفحات ✓`;
+    } else if (action === 'save' || action === 'delete' || action === 'up') {
+      const i = list.findIndex((p) => p.id === String(f.get('id') ?? ''));
+      if (i < 0) throw new Error('الصفحة غير موجودة. حدّثي الصفحة وجرّبي مرة أخرى.');
+      const old = list[i];
+      if (action === 'delete') {
+        list.splice(i, 1);
+        await savePubPages(list);
+        if (!old.builtin && old.v) await env.PHOTOS.delete(pubKey(old.id, old.v));
+        ok = 'حُذفت الصفحة ✓';
+      } else if (action === 'up') {
+        if (i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+        await savePubPages(list);
+        ok = 'تغيّر الترتيب ✓';
+      } else {
+        const name = String(f.get('name') ?? '').trim().slice(0, 40) || old.name;
+        const c = await picture(f.get('page'), 'الصورة');
+        if (c) {
+          // a new picture is a new page for the app (new id), so a child's coloring of the old drawing is not laid over it
+          const page: PubPage = { id: newId(), name, v: newV() };
+          await env.PHOTOS.put(pubKey(page.id, page.v!), c.buf, { metadata: { type: c.type } });
+          list[i] = page;
+          await savePubPages(list);
+          if (!old.builtin && old.v) await env.PHOTOS.delete(pubKey(old.id, old.v));
+          ok = 'تبدّلت الصورة ✓';
+        } else {
+          list[i] = { ...old, name };
+          await savePubPages(list);
+        }
+      }
+    } else if (action === 'reset') {
+      await resetPubPages();
+      await Promise.all(list.filter((p) => !p.builtin && p.v).map((p) => env.PHOTOS.delete(pubKey(p.id, p.v!))));
+      ok = 'رجعت صفحات حبكة الأصلية ✓';
+    } else throw new Error('إجراء غير معروف');
+    return Astro.redirect('/admin/coloring?ok=' + encodeURIComponent(ok), 303);
+  } catch (e) {
+    error = (e as Error).message;
+  }
+}
+
+const pages = await loadPubPages();
+const isDefault = JSON.stringify(pages) === JSON.stringify(defaultPubPages());
+const thumb = (p: PubPage) => (p.builtin ? BUILTIN_PAGES.find((b) => b.id === p.id)?.img : `/coloring/p/${p.id}?v=${p.v}`) ?? null;
+---
+<Admin title="دفتر التلوين">
+  <h1>دفتر التلوين: صفحات حبكة</h1>
+  {flash && <p class="flash">{flash}</p>}
+  {error && <p class="flash bad" role="alert">{error}</p>}
+  <p class="muted">هذه الصفحات تظهر في دفتر التجربة العام <a href="/coloring/" target="_blank" class="ltr">/coloring/</a>، وفي دفتر كل طفل بعد صفحاته الخاصة (إلا إذا ألغيتِها من صفحة طلبه). الصفحات الخاصة بكل طفل تُدار من صفحة طلبه، قسم «دفتر التلوين». التغيير يظهر خلال دقيقة.</p>
+  <p class="muted">الصورة المناسبة: رسمة بخطوط سوداء واضحة على خلفية بيضاء، والمناطق مغلقة حتى تتلوّن. تُصغَّر الصورة على جهازك قبل الرفع. تبديل صورة صفحة يمسح تلوين الأطفال القديم لها فقط.</p>
+
+  <ol class="cpages">
+    {pages.map((p, i) => (
+      <li class="apanel cpage">
+        <div class="frame">{thumb(p) ? <img src={thumb(p)!} alt="" loading="lazy" /> : <span class="muted small">رسمة مدمجة<br />تُرى في <a href="/coloring/" target="_blank">الدفتر</a></span>}</div>
+        <div class="info">
+          <form method="post" enctype="multipart/form-data" class="row-form">
+            <input type="hidden" name="action" value="save" /><input type="hidden" name="id" value={p.id} />
+            <label>اسم الصفحة<input name="name" value={p.name} maxlength="40" required /></label>
+            <label>تبديل الصورة (اختياري)<input type="file" name="page" accept="image/jpeg,image/png,image/webp,image/heic" data-color /></label>
+            <button class="abtn primary" type="submit">حفظ</button>
+          </form>
+          <div class="row wrap">
+            {i > 0 && (
+              <form method="post"><input type="hidden" name="action" value="up" /><input type="hidden" name="id" value={p.id} /><button class="abtn" type="submit">↑ للأعلى</button></form>
+            )}
+            <form method="post" onsubmit="return confirm('حذف هذه الصفحة من دفتر حبكة؟')">
+              <input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value={p.id} />
+              <button class="abtn danger" type="submit">حذف</button>
+            </form>
+          </div>
+        </div>
+      </li>
+    ))}
+  </ol>
+  {!pages.length && <p class="muted">لا توجد صفحات حبكة الآن: دفتر التجربة فارغ، ودفاتر الأطفال فيها صفحاتهم الخاصة فقط.</p>}
+
+  <section class="apanel">
+    <h2>إضافة صفحات</h2>
+    <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="action" value="add" />
+      <div class="afield"><label for="np">الصور (حتى {MAX_PAGES} صفحة في المجموع)</label><input id="np" type="file" name="pages" multiple required accept="image/jpeg,image/png,image/webp,image/heic" data-color /></div>
+      <div class="afield"><label for="nn">أسماء الصفحات بترتيب الصور، اسم في كل سطر (اختياري)</label><textarea id="nn" name="names" rows="3" maxlength="1200"></textarea></div>
+      <button class="abtn primary" type="submit">أضيفي الصفحات</button>
+    </form>
+  </section>
+
+  {!isDefault && (
+    <form method="post" onsubmit="return confirm('إرجاع صفحات حبكة الأصلية؟ ستُحذف كل الصور التي رفعتِها هنا.')">
+      <input type="hidden" name="action" value="reset" />
+      <button class="abtn" type="submit">إرجاع صفحات حبكة الأصلية</button>
+    </form>
+  )}
+</Admin>
+
+<script>
+  import { shrinkColoringInputs } from '../../lib/coloringUpload';
+  shrinkColoringInputs();
+</script>
+
+<style>
+  .cpages { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 1rem; }
+  .cpage { display: grid; grid-template-columns: 140px 1fr; gap: 1rem; align-items: start; }
+  .frame { width: 140px; aspect-ratio: 3 / 4; background: #fff; border: 1px solid #eee; border-radius: 12px; display: grid; place-items: center; overflow: hidden; text-align: center; }
+  .frame img { width: 100%; height: 100%; object-fit: contain; }
+  .row-form { display: grid; gap: 0.5rem; margin-bottom: 0.5rem; }
+  .row-form label { display: grid; gap: 0.25rem; }
+  .row { display: flex; gap: 0.5rem; }
+  .wrap { flex-wrap: wrap; }
+  @media (max-width: 560px) { .cpage { grid-template-columns: 1fr; } .frame { width: 120px; } }
+</style>

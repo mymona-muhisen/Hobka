@@ -325,7 +325,16 @@ const HOBKA_PAGES = [
 const OWN = (Array.isArray(CFG.pages) ? CFG.pages : [])
   .filter((p) => p && typeof p.id === "string" && typeof p.src === "string" && p.src.startsWith("/"))
   .map((p) => ({ id: p.id, name: String(p.name || "صفحة").slice(0, 40), src: p.src }));
-const PAGES = OWN.concat(CFG.hobka === false && OWN.length ? [] : HOBKA_PAGES);
+// Hobka's pages as the admin set them (/admin/coloring): built-in drawings by id, or uploaded pictures. Without a list, all built-ins.
+const HOBKA = Array.isArray(CFG.hobkaPages)
+  ? CFG.hobkaPages.map((p) => {
+      if (!p) return null;
+      const name = String(p.name || "").slice(0, 40);
+      if (typeof p.hobka === "string") { const b = HOBKA_PAGES.find((x) => x.id === p.hobka); return b ? { ...b, name: name || b.name } : null; }
+      return typeof p.id === "string" && typeof p.src === "string" && p.src.startsWith("/") ? { id: p.id, name: name || "صفحة", src: p.src } : null;
+    }).filter(Boolean)
+  : HOBKA_PAGES;
+const PAGES = OWN.concat(CFG.hobka === false && OWN.length ? [] : HOBKA);
 const LEVELS = ["", "سهلة", "متوسطة", "صعبة"];
 const levelTag = (n) => n ? `<span class="lvl" aria-label="الصعوبة: ${LEVELS[n]}">${[1, 2, 3].map((i) => `<b class="${i <= n ? "on" : ""}"></b>`).join("")} ${LEVELS[n]}</span>` : "";
 const ORDER_URL = CFG.order === false ? "" : typeof CFG.order === "string" ? CFG.order : "https://stories.hobka.workers.dev/order";

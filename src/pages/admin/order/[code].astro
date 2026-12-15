@@ -12,7 +12,7 @@ import { loadCatalog } from '../../../lib/catalog';
 import { orderLines, revenue, profit } from '../../../lib/orderLines';
 import { money } from '../../../lib/pricing';
 import { sanitizeImage } from '../../../lib/image';
-import { colorKey, COLOR_LIMITS, deleteColorFiles, parseColorMeta } from '../../../lib/coloring';
+import { colorKey, COLOR_LIMITS, deleteColorFiles, parseColorMeta, type ColorMeta } from '../../../lib/coloring';
 import { loadNewsDefaults, newsStoryFromForm, parseNewsMeta } from '../../../lib/newspaper';
 import NewsFields from '../../../components/NewsFields.astro';
 
@@ -38,6 +38,12 @@ if (Astro.request.method === 'POST') {
   const action = String(form.get('action') ?? '');
   const t = now();
   const o = order;
+  // the coloring book's pages and names; `link` makes the private link on the first save
+  const saveColorMeta = async (meta: ColorMeta, link: boolean) => {
+    const token = o.color_token ?? (link ? newToken() : null);
+    await d.prepare('UPDATE orders SET color_token = ?, color_files = ?, color_at = COALESCE(?, color_at), color_meta = ?, updated_at = ? WHERE id = ?')
+      .bind(token, meta.keys.length, link ? t : null, JSON.stringify(meta), t, o.id).run();
+  };
   try {
     if (action === 'status') {
       const s = String(form.get('status') ?? '');
@@ -99,31 +105,61 @@ if (Astro.request.method === 'POST') {
       await d.prepare('UPDATE orders SET book_files = 0, book_at = NULL, updated_at = ? WHERE id = ?').bind(t, o.id).run();
       await logEvent(o.id, 'admin', 'book_deleted', null);
     } else if (action === 'coloring') {
-      // Coloring book: only the admin adds pages, here. New pictures replace the old ones; the link stays the same.
+      // Coloring book: only the admin adds pages, here. New pictures are added after the current ones; the link stays the same.
       const files = form.getAll('color_pages').filter((f): f is File => typeof f === 'object' && f !== null && 'arrayBuffer' in f && (f as File).size > 0);
-      if (files.length > COLOR_LIMITS.pages) throw new Error(`الحد الأقصى ${COLOR_LIMITS.pages} صفحة.`);
       const hobka = form.get('color_hobka') === '1';
-      const names = String(form.get('color_names') ?? '').split('\n').map((x) => x.trim().slice(0, 40)).slice(0, COLOR_LIMITS.pages);
-      let count = o.color_at ? o.color_files : 0;
-      let v = parseColorMeta(o.color_meta)?.v || Date.now().toString(36);
-      if (files.length) {
-        const clean = [];
-        for (let i = 0; i < files.length; i++) {
-          if (files[i].size > COLOR_LIMITS.pageBytes) throw new Error(`الصفحة ${i + 1} أكبر من 3 ميغابايت.`);
-          const c = sanitizeImage(await files[i].arrayBuffer());
-          if (!c) throw new Error(`الصفحة ${i + 1} ليست صورة سليمة (JPG أو PNG أو WebP).`);
-          clean.push(c);
-        }
-        await deleteColorFiles(o.code);
-        for (let i = 0; i < clean.length; i++) await env.PHOTOS.put(colorKey(o.code, i), clean[i].buf, { metadata: { type: clean[i].type } });
-        count = clean.length;
-        v = Date.now().toString(36);
+      const names = String(form.get('color_names') ?? '').split('\n').map((x) => x.trim().slice(0, 40));
+      const meta = (o.color_at ? parseColorMeta(o.color_meta, o.color_files) : null) ?? { names: [], hobka, v: Date.now().toString(36), keys: [] };
+      meta.names = meta.keys.map((_, i) => meta.names[i] ?? '');
+      if (meta.keys.length + files.length > COLOR_LIMITS.pages) throw new Error(`الحد الأقصى ${COLOR_LIMITS.pages} صفحة خاصة. في الدفتر الآن ${meta.keys.length}.`);
+      const clean = [];
+      for (let i = 0; i < files.length; i++) {
+        if (files[i].size > COLOR_LIMITS.pageBytes) throw new Error(`الصفحة ${i + 1} أكبر من 3 ميغابايت.`);
+        const c = sanitizeImage(await files[i].arrayBuffer());
+        if (!c) throw new Error(`الصفحة ${i + 1} ليست صورة سليمة (JPG أو PNG أو WebP).`);
+        clean.push(c);
       }
-      if (!count && !hobka) throw new Error('أضيفي صفحة تلوين واحدة على الأقل، أو أبقي صفحات حبكة في الدفتر.');
-      const token = o.color_token ?? newToken();
-      const meta = JSON.stringify({ names: names.slice(0, count), hobka, v });
-      await d.prepare('UPDATE orders SET color_token = ?, color_files = ?, color_at = ?, color_meta = ?, updated_at = ? WHERE id = ?').bind(token, count, t, meta, t, o.id).run();
-      await logEvent(o.id, 'admin', 'color_uploaded', `${count} صفحة خاصة${hobka ? ' + صفحات حبكة' : ''}`);
+      if (!meta.keys.length && !clean.length && !hobka) throw new Error('أضيفي صفحة تلوين واحدة على الأقل، أو أبقي صفحات حبكة في الدفتر.');
+      let next = meta.keys.length ? Math.max(...meta.keys) + 1 : 0;
+      for (let i = 0; i < clean.length; i++) {
+        await env.PHOTOS.put(colorKey(o.code, next), clean[i].buf, { metadata: { type: clean[i].type } });
+        meta.keys.push(next++);
+        meta.names[meta.keys.length - 1] = names[i] || '';
+      }
+      meta.names = meta.names.slice(0, meta.keys.length);
+      meta.hobka = hobka;
+      if (!meta.keys.length && !hobka) throw new Error('الدفتر سيبقى فارغاً: أبقي صفحات حبكة أو أضيفي صفحة.');
+      await saveColorMeta(meta, true);
+      await logEvent(o.id, 'admin', 'color_uploaded', `${clean.length ? `أُضيفت ${clean.length} صفحة، ` : ''}${meta.keys.length} صفحة خاصة${hobka ? ' + صفحات حبكة' : ''}`);
+    } else if (action === 'color_page' || action === 'color_page_delete') {
+      // One of the child's pages: rename, replace its picture, or delete it
+      const meta = o.color_at ? parseColorMeta(o.color_meta, o.color_files) : null;
+      const n = Number(form.get('n'));
+      if (!meta || !Number.isInteger(n) || n < 0 || n >= meta.keys.length) throw new Error('الصفحة غير موجودة. حدّثي الصفحة وجرّبي مرة أخرى.');
+      const oldKey = meta.keys[n];
+      if (action === 'color_page_delete') {
+        if (meta.keys.length === 1 && !meta.hobka) throw new Error('هذه آخر صفحة والدفتر بلا صفحات حبكة. احذفي الدفتر كله بدلاً منها، أو فعّلي صفحات حبكة أولاً.');
+        meta.keys.splice(n, 1);
+        meta.names.splice(n, 1);
+        await saveColorMeta(meta, false);
+        await env.PHOTOS.delete(colorKey(o.code, oldKey));
+        await logEvent(o.id, 'admin', 'color_page_deleted', `الصفحة ${n + 1}`);
+      } else {
+        meta.names[n] = String(form.get('name') ?? '').trim().slice(0, 40);
+        const file = form.get('color_page');
+        if (typeof file === 'object' && file !== null && 'arrayBuffer' in file && (file as File).size > 0) {
+          if ((file as File).size > COLOR_LIMITS.pageBytes) throw new Error('الصورة أكبر من 3 ميغابايت.');
+          const c = sanitizeImage(await (file as File).arrayBuffer());
+          if (!c) throw new Error('الملف ليس صورة سليمة (JPG أو PNG أو WebP).');
+          // a new key is a new page for the app, so the child's coloring of the old picture is not laid over the new one
+          const key = Math.max(...meta.keys) + 1;
+          await env.PHOTOS.put(colorKey(o.code, key), c.buf, { metadata: { type: c.type } });
+          meta.keys[n] = key;
+          await saveColorMeta(meta, false);
+          await env.PHOTOS.delete(colorKey(o.code, oldKey));
+          await logEvent(o.id, 'admin', 'color_page_replaced', `الصفحة ${n + 1}`);
+        } else await saveColorMeta(meta, false);
+      }
     } else if (action === 'delete_coloring') {
       await deleteColorFiles(o.code);
       await d.prepare('UPDATE orders SET color_files = 0, color_at = NULL, color_meta = NULL, updated_at = ? WHERE id = ?').bind(t, o.id).run();
@@ -167,7 +203,7 @@ if (Astro.request.method === 'POST') {
     } else {
       throw new Error('إجراء غير معروف');
     }
-    return Astro.redirect(`/admin/order/${o.code}?ok=${encodeURIComponent('تم الحفظ ✓')}`, 303);
+    return Astro.redirect(`/admin/order/${o.code}?ok=${encodeURIComponent('تم الحفظ ✓')}${action.startsWith('color') ? '#coloring' : ''}`, 303);
   } catch (e) {
     error = (e as Error).message;
     order = (await load())!;
@@ -184,7 +220,7 @@ const gov = governorates.find((g) => g.id === o.governorate);
 const { results: events } = await d.prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC LIMIT 50').bind(o.id).all<{ at: string; actor: string; type: string; note: string | null }>();
 const draftLink = `${Astro.url.origin}/d/${o.token}`;
 const bookLink = o.book_token && o.book_files > 0 ? `${Astro.url.origin}/s/${o.book_token}/` : '';
-const colorMeta = o.color_at ? parseColorMeta(o.color_meta) : null;
+const colorMeta = o.color_at ? parseColorMeta(o.color_meta, o.color_files) : null;
 const colorLink = colorMeta && o.color_token ? `${Astro.url.origin}/c/${o.color_token}/` : '';
 const newsSaved = o.news_at ? parseNewsMeta(o.news_meta) : null;
 const newsLink = newsSaved && o.news_token ? `${Astro.url.origin}/n/${o.news_token}/` : '';
@@ -219,7 +255,7 @@ const msgs = lang === 'en'
       color: `مرحباً ${o.parent_name} 🌸\n${child ? `دفتر تلوين ${child.name} جاهز 🎨` : 'دفتر التلوين جاهز 🎨'}\nيختار طفلك لوناً ويضغط على أي جزء من الرسمة فيتلوّن:\n${colorLink}\nيعمل على الهاتف والتابلت، ويُحفظ التلوين على نفس الجهاز.`,
       news: `مرحباً ${o.parent_name} 🌸\n${child ? `جريدة حبّوك الخاصة بـ${child.name} جاهزة 📰` : 'جريدة حبّوك جاهزة 📰'}\nيقلّب صفحاتها ويلعب نشاطاتها من هنا:\n${newsLink}\nتعمل على الهاتف والتابلت، ويُحفظ شغله على نفس الجهاز.`,
     };
-const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', status: 'تغيير الحالة', draft_sent: 'أُرسل شكل الطفل', draft_images: 'رسومات الشخصية', approved: 'وافق الأهل على الشكل', changes_requested: 'طلب الأهل تعديلاً', photos_deleted: 'حُذفت الصور', shipping: 'تعديل كلفة الشحن', delivery_edit: 'تعديل بيانات التوصيل', book_uploaded: 'رُفع الكتاب التفاعلي', book_deleted: 'حُذف الكتاب التفاعلي', color_uploaded: 'جُهّز دفتر التلوين', color_deleted: 'حُذف دفتر التلوين', news_ready: 'جُهّزت جريدة حبّوك', news_deleted: 'أُوقفت جريدة حبّوك' };
+const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', status: 'تغيير الحالة', draft_sent: 'أُرسل شكل الطفل', draft_images: 'رسومات الشخصية', approved: 'وافق الأهل على الشكل', changes_requested: 'طلب الأهل تعديلاً', photos_deleted: 'حُذفت الصور', shipping: 'تعديل كلفة الشحن', delivery_edit: 'تعديل بيانات التوصيل', book_uploaded: 'رُفع الكتاب التفاعلي', book_deleted: 'حُذف الكتاب التفاعلي', color_uploaded: 'جُهّز دفتر التلوين', color_deleted: 'حُذف دفتر التلوين', color_page_deleted: 'حُذفت صفحة تلوين', color_page_replaced: 'تبدّلت صفحة تلوين', news_ready: 'جُهّزت جريدة حبّوك', news_deleted: 'أُوقفت جريدة حبّوك' };
 ---
 <Admin title={o.code}>
   <p><a href="/admin">→ كل الطلبات</a></p>
@@ -344,19 +380,36 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
             </div>
           </>
         ) : <p class="muted">لا يوجد دفتر تلوين لهذا الطلب بعد. رابط التجربة العام للجميع: <a href="/coloring/" target="_blank" class="ltr">/coloring/</a></p>}
+        {colorMeta && colorMeta.keys.length > 0 && (
+          <ol class="cpages">
+            {colorMeta.keys.map((k, n) => (
+              <li class="cpage">
+                <a class="cthumb" href={`/c/${o.color_token}/p/${k}?v=${colorMeta.v}`} target="_blank"><img src={`/c/${o.color_token}/p/${k}?v=${colorMeta.v}`} alt="" loading="lazy" /></a>
+                <form method="post" enctype="multipart/form-data" class="cform">
+                  <input type="hidden" name="n" value={n} />
+                  <label>اسم الصفحة {n + 1}<input name="name" value={colorMeta.names[n] ?? ''} maxlength="40" placeholder={`صفحة ${n + 1}`} /></label>
+                  <label>تبديل الصورة (اختياري)<input type="file" name="color_page" accept="image/jpeg,image/png,image/webp,image/heic" data-color /></label>
+                  <div class="row wrap">
+                    <button class="abtn primary" type="submit" name="action" value="color_page">حفظ</button>
+                    <button class="abtn danger" type="submit" name="action" value="color_page_delete" onclick="return confirm('حذف هذه الصفحة من دفتر الطفل؟')">حذف الصفحة</button>
+                  </div>
+                </form>
+              </li>
+            ))}
+          </ol>
+        )}
         <form method="post" enctype="multipart/form-data" id="color-form">
           <input type="hidden" name="action" value="coloring" />
           <div class="afield">
-            <label for="cp">صفحات تلوين خاصة بالطفل: رسمات بخطوط سوداء على خلفية بيضاء (JPG أو PNG أو WebP، حتى {COLOR_LIMITS.pages} صفحة){colorLink && o.color_files > 0 ? '. اختيار صور جديدة يستبدل الصفحات الحالية، وتركه فارغاً يبقيها' : ''}</label>
-            <input id="cp" name="color_pages" type="file" multiple accept="image/jpeg,image/png,image/webp" />
+            <label for="cp">{colorMeta && colorMeta.keys.length ? 'إضافة صفحات أخرى للطفل' : 'صفحات تلوين خاصة بالطفل'}: رسمات بخطوط سوداء على خلفية بيضاء (JPG أو PNG أو WebP، حتى {COLOR_LIMITS.pages} صفحة). تُضاف بعد صفحاته الحالية.</label>
+            <input id="cp" name="color_pages" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic" data-color />
           </div>
           <div class="afield">
-            <label for="cn">أسماء الصفحات بترتيب أسماء الملفات، اسم في كل سطر (اختياري)</label>
-            <textarea id="cn" name="color_names" rows="3" maxlength="900">{colorMeta?.names.join('\n') ?? ''}</textarea>
+            <label for="cn">أسماء الصفحات الجديدة بترتيب أسماء الملفات، اسم في كل سطر (اختياري)</label>
+            <textarea id="cn" name="color_names" rows="3" maxlength="900"></textarea>
           </div>
-          <label class="cb"><input type="checkbox" name="color_hobka" value="1" checked={colorMeta ? colorMeta.hobka : true} />أضيفي صفحات حبكة الجاهزة (أوس، مع أمّي، وغيرها) بعد صفحاته</label>
+          <label class="cb"><input type="checkbox" name="color_hobka" value="1" checked={colorMeta ? colorMeta.hobka : true} />أضيفي صفحات حبكة الجاهزة بعد صفحاته (تُدار من <a href="/admin/coloring">دفتر التلوين</a>)</label>
           <button class="abtn primary" type="submit">{colorLink ? 'احفظي الدفتر (الرابط نفسه يبقى)' : 'جهّزي الدفتر وأنشئي الرابط'}</button>
-          <p class="muted" id="color-progress" aria-live="polite"></p>
         </form>
         <p class="muted small">الرابط سري ولا يظهر في محركات البحث. لا يستطيع الأهل ولا الطفل إضافة صور إلى الدفتر: الصفحات تُرفع من هنا فقط. اسم الطفل يظهر في عنوان الدفتر ويُكتب على لوحته.</p>
         {colorLink && (
@@ -515,6 +568,7 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
 </Admin>
 
 <script>
+  import { shrinkColoringInputs } from '../../../lib/coloringUpload';
   // Shrink draft page images in the browser before upload (keeps each under KV/Worker limits).
   const form = document.getElementById('draft-form') as HTMLFormElement | null;
   form?.addEventListener('submit', async (e) => {
@@ -566,40 +620,8 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
     location.href = (r.url || location.pathname) + '#book';
   });
 
-  // Coloring pages: shrink in the browser (longest side 1600 px) on a white background, so transparent PNGs keep their lines.
-  const colorForm = document.getElementById('color-form') as HTMLFormElement | null;
-  colorForm?.addEventListener('submit', async (e) => {
-    const input = colorForm.querySelector<HTMLInputElement>('input[name="color_pages"]')!;
-    if (!input.files?.length) return;
-    e.preventDefault();
-    const prog = document.getElementById('color-progress')!;
-    const btn = colorForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    btn.disabled = true;
-    const fd = new FormData();
-    for (const [k, v] of new FormData(colorForm).entries()) if (k !== 'color_pages') fd.append(k, v);
-    const files = Array.from(input.files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    try {
-      for (let i = 0; i < files.length; i++) {
-        prog.textContent = `نجهّز الصفحة ${i + 1} من ${files.length}…`;
-        const bmp = await createImageBitmap(files[i]);
-        const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-        const g = c.getContext('2d')!;
-        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-        g.drawImage(bmp, 0, 0, c.width, c.height);
-        const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.9));
-        fd.append('color_pages', blob, `c${String(i).padStart(3, '0')}.jpg`);
-      }
-    } catch {
-      prog.textContent = 'تعذّر فتح إحدى الصور. جرّبي صورة JPG أو PNG.';
-      btn.disabled = false;
-      return;
-    }
-    prog.textContent = 'نرفع الصفحات…';
-    const r = await fetch(location.pathname, { method: 'POST', body: fd });
-    location.href = (r.url || location.pathname) + '#coloring';
-  });
+  // Coloring pages: shrunk in the browser as soon as they are chosen (lib/coloringUpload.ts)
+  shrinkColoringInputs();
 
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'نُسخ الرابط ✓'; } catch { prompt('انسخي الرابط:', b.dataset.copy!); }
@@ -646,6 +668,12 @@ const eventLabel: Record<string, string> = { created: 'أُنشئ الطلب', s
   .link { margin-top: 0.75rem; font-size: 0.92rem; }
   .small { font-size: 0.85rem; }
   .cb { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0.75rem; }
+  .cpages { list-style: none; padding: 0; margin: 0.75rem 0; display: grid; gap: 0.75rem; }
+  .cpage { display: grid; grid-template-columns: 96px 1fr; gap: 0.75rem; align-items: start; border-top: 1px solid #f0e4e8; padding-top: 0.75rem; }
+  .cthumb { width: 96px; aspect-ratio: 3 / 4; background: #fff; border: 1px solid #eee; border-radius: 10px; overflow: hidden; display: block; }
+  .cthumb img { width: 100%; height: 100%; object-fit: contain; }
+  .cform { display: grid; gap: 0.4rem; }
+  .cform label { display: grid; gap: 0.2rem; }
   .cb input { width: 18px; height: 18px; accent-color: var(--color-brand); }
   @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

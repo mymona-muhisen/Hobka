@@ -20,6 +20,8 @@ export interface GameCard {
   secs?: number;
   action?: CardAction;
   hidden?: boolean;
+  /** يظهر مثالاً للزوار في صفحة اللعبة وهي مغلقة */
+  sample?: boolean;
 }
 
 export interface GameSection {
@@ -42,6 +44,10 @@ export interface GameSection {
 export interface Game {
   title: string;
   tagline: string;
+  /** true = أي زائر يلعب في /game. false = يرى الزوار بطاقات الأمثلة فقط، والأدمن يلعب للتجربة */
+  open: boolean;
+  /** سطر يراه الزوار فوق الأمثلة واللعبة مغلقة */
+  closedNote: string;
   minPlayers: number;
   maxPlayers: number;
   turns: number;
@@ -62,6 +68,9 @@ export const ACTIONS: Record<CardAction, string> = {
   shield: 'يأخذ درعاً إضافياً',
   extra: 'بعد الإجابة تُسحب بطاقة أخرى للجميع',
 };
+
+export const SAMPLES_PER_SECTION = 4;
+export const DEFAULT_CLOSED_NOTE = 'هذه بطاقات من اللعبة. المسوا البطاقة لتقلبوها، واللعبة الكاملة قريباً.';
 
 export const LIMITS = { sections: 20, cards: 300, text: 400, title: 60, name: 40, note: 80, lines: 12 };
 
@@ -119,8 +128,10 @@ const C: [string, string, number?][] = [
 ];
 
 export function defaultGame(): Game {
+  const SAMPLE = new Set(['q1', 's1', 'c3']);
   const card = (id: string, text: string, title = '', secs = 0, action: CardAction = ''): GameCard => {
     const c: GameCard = { id, text };
+    if (SAMPLE.has(id)) c.sample = true;
     if (title) c.title = title;
     if (secs) c.secs = secs;
     if (action) c.action = action;
@@ -129,6 +140,8 @@ export function defaultGame(): Game {
   return {
     title: 'حبكتك مع الأصحاب',
     tagline: 'لعبة بطاقات جماعية للأصدقاء من عمر 10 إلى 13 سنة',
+    open: false,
+    closedNote: DEFAULT_CLOSED_NOTE,
     minPlayers: 3,
     maxPlayers: 6,
     turns: 20,
@@ -195,6 +208,7 @@ export function sanitizeGame(raw: unknown): Game {
       if (secs) card.secs = secs;
       if (typeof c.action === 'string' && c.action in ACTIONS && c.action) card.action = c.action as CardAction;
       if (c.hidden === true) card.hidden = true;
+      if (c.sample === true) card.sample = true;
       cards.push(card);
     }
     const sec: GameSection = {
@@ -220,6 +234,8 @@ export function sanitizeGame(raw: unknown): Game {
   return {
     title: str(r.title, 80) || def.title,
     tagline: str(r.tagline, 160),
+    open: r.open === true,
+    closedNote: typeof r.closedNote === 'string' ? str(r.closedNote, 200) : DEFAULT_CLOSED_NOTE,
     minPlayers,
     maxPlayers: Math.max(minPlayers, int(r.maxPlayers, 1, 12, def.maxPlayers)),
     turns: int(r.turns, 1, 200, def.turns),
@@ -266,3 +282,31 @@ export function publicGame(g: Game) {
   return { ...rest, sections, updatedAt: updatedAt ?? null };
 }
 export type PublicGame = ReturnType<typeof publicGame>;
+
+/**
+ * بطاقات الأمثلة التي يراها الزوار واللعبة مغلقة: البطاقات المعلّمة «مثال» في كل قسم ظاهر
+ * (حتى SAMPLES_PER_SECTION)، وإن لم تُعلَّم أي بطاقة في قسم فأول بطاقة ظاهرة فيه.
+ * لا يخرج من هنا باقي محتوى اللعبة.
+ */
+export function sampleGame(g: Game) {
+  const pub = publicGame(g);
+  const sections = pub.sections.map((s) => {
+    const marked = s.cards.filter((c) => c.sample);
+    return { ...s, cards: (marked.length ? marked : s.cards.slice(0, 1)).slice(0, SAMPLES_PER_SECTION) };
+  });
+  return { ...pub, sections };
+}
+
+/** مجموعات العرض: كل بطاقة مثال من قسم «يختاره اللاعب» ومعها بطاقة من كل قسم يُسحب معه. */
+export function sampleGroups(g: ReturnType<typeof sampleGame>) {
+  const groups: { label: string; cards: { sec: PublicGame['sections'][number]; card: PublicGame['sections'][number]['cards'][number] }[] }[] = [];
+  for (const s of g.sections.filter((x) => x.mode === 'pick')) {
+    const followers = g.sections.filter((x) => x.mode === 'with' && x.with === s.id && x.cards.length);
+    s.cards.forEach((card, i) => {
+      const cards = [{ sec: s, card }, ...followers.map((f) => ({ sec: f, card: f.cards[i % f.cards.length] }))];
+      const label = followers.length ? `${s.face} ومعه ${followers.map((f) => f.face).join(' و')}` : (s.note ? `${s.face}: ${s.note}` : s.face);
+      groups.push({ label, cards });
+    });
+  }
+  return groups;
+}

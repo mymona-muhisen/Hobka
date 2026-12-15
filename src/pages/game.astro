@@ -1,14 +1,21 @@
 ---
 import Base from '../layouts/Base.astro';
-import { loadGame, publicGame } from '../lib/game';
+import { loadGame, publicGame, sampleGame, sampleGroups } from '../lib/game';
+import { isAdmin } from '../lib/auth';
 
 export const prerender = false;
 
-const game = publicGame(await loadGame());
-const ready = game.sections.some((s) => s.mode === 'pick');
-// JSON inside <script>: escape "<" so card text can never close the tag
-const json = JSON.stringify(game).replace(/</g, '\\u003c');
-Astro.response.headers.set('Cache-Control', 'public, max-age=60');
+const full = await loadGame();
+// closed to visitors (set in /admin/game): they see the sample cards only; the admin can still play to try it
+const admin = !full.open && (await isAdmin(Astro.request));
+const canPlay = full.open || admin;
+const game = canPlay ? publicGame(full) : sampleGame(full);
+const ready = canPlay && game.sections.some((s) => s.mode === 'pick');
+const groups = canPlay ? [] : sampleGroups(sampleGame(full));
+const mark = (style: string) => (style === 'maroon' ? 'pink' : 'maroon');
+// JSON inside <script>: escape "<" so card text can never close the tag. Only sent when playing.
+const json = canPlay ? JSON.stringify(game).replace(/</g, '\\u003c') : '{}';
+Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'public, max-age=60');
 ---
 <Base lang="ar" title={`${game.title} | حبكة`} description={game.tagline || undefined} noindex>
   <section class="gm">
@@ -21,7 +28,46 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
     </header>
 
     <div class="container play">
-      {!ready ? (
+      {admin && (
+        <p class="box adm">اللعبة مغلقة للزوار، وهم يرون بطاقات الأمثلة فقط. ترينها كاملة لأنك داخلة كأدمن. <a href="/admin/game">لوحة اللعبة</a></p>
+      )}
+      {!canPlay ? (
+        groups.length === 0 ? (
+          <p class="box empty">اللعبة غير متاحة الآن. عودوا لاحقاً.</p>
+        ) : (
+          <div class="samples">
+            <div class="sintro">
+              <h2>بطاقات من اللعبة</h2>
+              {full.closedNote && <p class="note">{full.closedNote}</p>}
+              <button class="b sec" id="flipAll" type="button">اقلبوا كل البطاقات</button>
+            </div>
+            {groups.map((g) => (
+              <figure class="sgroup">
+                <figcaption>{g.label}</figcaption>
+                <div class="table smp">
+                  {g.cards.map(({ sec, card }) => (
+                    <button type="button" class={`gcard ${sec.style} flip`} aria-pressed="false" aria-label={`بطاقة ${sec.face}: المسوها لتقلبوها`}>
+                      <span class="f">
+                        <span class="kind">{sec.face}</span>
+                        {card.title && <span class="fam">{card.title}</span>}
+                        <span class="txt">{card.text}</span>
+                        <img class="wm" src={`/game/${mark(sec.style)}.png`} alt="" />
+                      </span>
+                      <span class="bk" aria-hidden="true"></span>
+                    </button>
+                  ))}
+                </div>
+              </figure>
+            ))}
+            {(game.rules.length > 0 || game.charter.length > 0) && (
+              <div class="box srules">
+                {game.rules.length > 0 && <><h2>كيف تُلعب؟</h2><ol class="rules">{game.rules.map((r) => <li>{r}</li>)}</ol></>}
+                {game.charter.length > 0 && <><h2 class="ch">ميثاق الأمان</h2><ol class="rules charter">{game.charter.map((r) => <li>{r}</li>)}</ol></>}
+              </div>
+            )}
+          </div>
+        )
+      ) : !ready ? (
         <p class="box empty">اللعبة غير متاحة الآن. عودوا لاحقاً.</p>
       ) : (
         <>
@@ -84,6 +130,21 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
   const D: Data = JSON.parse(document.getElementById('game-data')!.textContent || '{}');
   const $ = (id: string) => document.getElementById(id)!;
   if (document.getElementById('setup')) start();
+  samples();
+
+  // sample cards (game closed to visitors): tap a card to turn it over
+  function samples() {
+    const cards = [...document.querySelectorAll<HTMLButtonElement>('.gm .gcard.flip')];
+    if (!cards.length) return;
+    const set = (c: HTMLButtonElement, on: boolean) => { c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); };
+    for (const c of cards) c.addEventListener('click', () => set(c, !c.classList.contains('on')));
+    const all = document.getElementById('flipAll') as HTMLButtonElement | null;
+    if (all) all.onclick = () => {
+      const open = cards.some((c) => !c.classList.contains('on'));
+      cards.forEach((c, i) => setTimeout(() => set(c, open), i * 120));
+      all.textContent = open ? 'أعيدوا البطاقات' : 'اقلبوا كل البطاقات';
+    };
+  }
 
   function start() {
     const picks = D.sections.filter((s) => s.mode === 'pick');
@@ -374,7 +435,21 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
   .gm .stat { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 14px 8px; }
   .gm .stat b { display: block; font-family: var(--font-display); font-size: 2.2rem; color: var(--maroon); line-height: 1; }
   .gm .stat span { font-size: 0.9rem; color: var(--soft); }
-  @media (prefers-reduced-motion: reduce) { .gm .gcard { animation: none; } }
+  /* sample cards: start face down, a tap turns them over */
+  .gm .adm { background: #fff4d6; border-color: #f6c453; font-weight: 600; margin-bottom: 1rem; }
+  .gm .adm a { color: var(--maroon); font-weight: 800; }
+  .gm .sintro { text-align: center; max-width: 640px; margin: 0 auto 0.5rem; display: grid; gap: 0.6rem; justify-items: center; }
+  .gm .sintro .note { font-size: 1rem; }
+  .gm .sgroup { margin: 1.5rem 0 0; }
+  .gm .sgroup figcaption { text-align: center; font-weight: 800; color: var(--maroon); }
+  .gm .table.smp { margin-top: 10px; }
+  .gm button.gcard { border: 0; padding: 0; margin: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: inherit; }
+  .gm button.gcard:focus-visible { outline: 3px solid var(--maroon); outline-offset: 4px; border-radius: 20px; }
+  .gm .gcard.flip { animation: none; transform: rotateY(180deg); transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1); }
+  .gm .gcard.flip.on { transform: rotateY(0); }
+  .gm .gcard.flip:not(.on):hover { transform: rotateY(180deg) translateY(-4px); }
+  .gm .srules { max-width: 720px; margin: 2rem auto 0; }
+  @media (prefers-reduced-motion: reduce) { .gm .gcard { animation: none; } .gm .gcard.flip { transition: none; } }
 
   /* phones */
   @media (max-width: 480px) {

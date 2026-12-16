@@ -1038,7 +1038,7 @@ const ideaSVG = (i, k) => { const s = SHAPES[i], x = s.ideas[k]; return `<svg vi
 HTML.shape = d => {
   if (shapeOpen < 0) return `<div class="pc">${head(d, "حبّوك بيقول: هاد مو دائرة!", gx("اختار شكل، وكمّله بإصبعك ليصير شي جديد", "اختاري شكل، وكمّليه بإصبعك ليصير شي جديد"))}
   <div class="grow1 shp">${SHAPES.map((s, i) => { const has = (S.draw[i] || []).length, nm2 = shapeName(i);
-    return `<button data-s="${i}" aria-label="كمّل شكل ${s.name}"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="base dash">${s.base}</g>${strokes(i)}</svg><span class="lb">${has ? `هاد صار: <b>${nm2 ? esc(nm2) : "…"}</b>` : `هاد مو ${s.name}! ✏️`}</span></button>`; }).join("")}</div></div>`;
+    return `<button data-s="${i}" aria-label="${gx("كمّل", "كمّلي")} شكل ${s.name}"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="base dash">${s.base}</g>${strokes(i)}</svg><span class="lb">${has ? `هاد صار: <b>${nm2 ? esc(nm2) : "…"}</b>` : `هاد مو ${s.name}! ✏️`}</span></button>`; }).join("")}</div></div>`;
   const i = shapeOpen, s = SHAPES[i];
   return `<div class="pc">${head(d, `هاد مو ${s.name}!`, gx(`كمّل ال${s.name} بإصبعك، وخلّيه يصير شي جديد`, `كمّلي ال${s.name} بإصبعك، وخلّيه يصير شي جديد`))}
   <div class="grow1 dbox"><svg class="draw" data-nodrag viewBox="0 0 100 100" aria-label="لوح الرسم"><rect width="100" height="100" fill="#fff"/><g class="base dash">${s.base}</g><g class="strokes">${strokes(i)}</g></svg></div>
@@ -1110,7 +1110,7 @@ const PNAME = { heart: "قلب", star: "نجمة", crown: "تاج", leaf: "ور�
 const PATS = [["heart", "star", "heart", "star", "heart", "star"], ["crown", "crown", "leaf", "crown", "crown", "leaf"], ["drop", "leaf", "star", "drop", "leaf", "star"]];
 let openPat = -1;
 HTML.pattern = d => `<div class="pc">${head(d, "شو اللي بعده؟", gx("اضغط على علامة السؤال واختار الشكل الناقص", "اضغطي على علامة السؤال واختاري الشكل الناقص"))}
-  <div class="grow1 pats">${PATS.map((p, r) => `<div class="prow">${p.slice(0, 5).map(x => `<div class="pbox" aria-label="${PNAME[x]}">${pic(x)}</div>`).join("")}${S.pat[r] ? `<div class="pbox ok" aria-label="صح: ${PNAME[p[5]]}">${pic(p[5])}</div>` : `<button class="pbox" data-p="${r}" aria-label="اختار الشكل الناقص">؟</button>`}</div>${openPat === r ? `<div class="popts">${PK_.map(k => `<button class="pbox" data-o="${r}" data-k="${k}" aria-label="${PNAME[k]}">${pic(k)}</button>`).join("")}</div>` : ""}`).join("")}
+  <div class="grow1 pats">${PATS.map((p, r) => `<div class="prow">${p.slice(0, 5).map(x => `<div class="pbox" aria-label="${PNAME[x]}">${pic(x)}</div>`).join("")}${S.pat[r] ? `<div class="pbox ok" aria-label="صح: ${PNAME[p[5]]}">${pic(p[5])}</div>` : `<button class="pbox" data-p="${r}" aria-label="${gx("اختار", "اختاري")} الشكل الناقص">؟</button>`}</div>${openPat === r ? `<div class="popts">${PK_.map(k => `<button class="pbox" data-o="${r}" data-k="${k}" aria-label="${PNAME[k]}">${pic(k)}</button>`).join("")}</div>` : ""}`).join("")}
   <h3 class="sect">${gx("وهلّق اعمل ترتيبك، وخلّي أهلك يحلّوه!", "وهلّق اعملي ترتيبك، وخلّي أهلك يحلّوه!")}</h3>
   <div class="prow">${S.own.map((v, i) => `<button class="pbox" data-own="${i}" aria-label="مربّع ${an(i + 1)}">${v ? pic(PK_[v - 1]) : (i === 5 ? "؟" : "")}</button>`).join("")}</div>
   <p class="hint">${gx("كل كبسة بتغيّر الشكل", "كل كبسة بتغيّر الشكل")}</p></div></div>`;
@@ -1164,7 +1164,7 @@ function colourSVG() {
   const bf = (id, tr) => `<g transform="${tr}">${z(id + "a", "M0 0c-14-16-26-6-18 6 6 8 18-6 18-6z")}${z(id + "b", "M0 0c14-16 26-6 18 6-6 8-18-6-18-6z")}<path d="M0-6v14" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" pointer-events="none"/></g>`;
   return s + bf("b1", "translate(60 150) rotate(-12)") + bf("b2", "translate(240 160) rotate(10) scale(.8)");
 }
-HTML.colour = d => `<div class="pc">${head(d, "لوّن معي", gx("اختار لون، واضغط على أي جزء بالرسمة", "اختاري لون، واضغطي على أي جزء بالرسمة"))}
+HTML.colour = d => `<div class="pc">${head(d, gx("لوّن معي", "لوّني معي"), gx("اختار لون، واضغط على أي جزء بالرسمة", "اختاري لون، واضغطي على أي جزء بالرسمة"))}
   <div class="grow1"><svg class="colour" viewBox="0 0 300 230" aria-label="رسمة للتلوين">${colourSVG()}</svg></div>
   <div class="pal">${PAL.map(c => `<button data-pc="${c}" class="${c === pcol ? "on" : ""}" style="background:${c}" aria-label="لون"></button>`).join("")}<button class="gh" data-clear>امسح</button></div></div>`;
 WIRE.colour = el => {
@@ -1195,7 +1195,7 @@ WIRE.wanted = el => $(".tracker", el).addEventListener("click", e => {
 /* 14: the certificate, sealed when the week is done (or by the parents) */
 HTML.cert = d => {
   const on = certOn();
-  return `<div class="pc">${head(d, "شهادة بطل الأسبوع")}
+  return `<div class="pc">${head(d, gx("شهادة بطل الأسبوع", "شهادة بطلة الأسبوع"))}
   <div class="cert">${on ? `<div class="seal">مختومة<br>من حبّوك</div>` : ""}<img class="pr" src="img/prince.webp" alt="">
   <span class="to">${gx("تُمنح هذه الشهادة للبطل", "تُمنح هذه الشهادة للبطلة")}</span><span class="cn">${esc(nm())}</span>
   <span class="why">${t(CFG.certificate_reason)}</span><span class="tt">«${t(CFG.certificate_title)}»</span>
@@ -1207,7 +1207,7 @@ WIRE.cert = el => { const b = $("[data-seal]", el); if (b) b.onclick = () => { c
 
 /* 15: what did I learn today, and how do I feel */
 const FEEL = [["فرحان", "فرحانة", "M12 24q8 8 16 0"], ["عادي", "عادية", "M13 26h14"], ["زعلان", "زعلانة", "M12 28q8-7 16 0"]];
-HTML.learn = d => `<div class="pc">${head(d, "شو تعلّمت اليوم؟", `<span class="val">قيمة القصة: ${esc(CFG.value || "")}</span>`)}
+HTML.learn = d => `<div class="pc">${head(d, gx("شو تعلّمت اليوم؟", "شو تعلّمتي اليوم؟"), `<span class="val">قيمة القصة: ${esc(CFG.value || "")}</span>`)}
   ${ta("learn", 5, "شو تعلّمت اليوم", gx("اكتب هون شو تعلّمت من القصة…", "اكتبي هون شو تعلّمتي من القصة…"))}
   <h3 class="sect">${gx("وكيف حاسس هلّق؟", "وكيف حاسّة هلّق؟")}</h3>
   <div class="feel">${FEEL.map(([b, g, p], i) => `<button data-f="${i}" class="${S.feel === i ? "on" : ""}" aria-pressed="${S.feel === i}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff" stroke="${BR}" stroke-width="2.2"/><circle cx="14" cy="16" r="2" fill="${BR}"/><circle cx="26" cy="16" r="2" fill="${BR}"/><path d="${p}" stroke="${BR}" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>${gx(b, g)}</button>`).join("")}</div>

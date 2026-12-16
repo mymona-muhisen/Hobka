@@ -84,6 +84,49 @@ img { -webkit-user-drag: none; user-select: none; }
 .lvl b.on { background: var(--gold); }
 .foot { max-width: 980px; margin: 18px auto 0; padding: 0 8px; color: var(--muted); font-size: .9rem; line-height: 1.7; text-align: center; }
 
+/* ---------- home: pages or book ---------- */
+.home { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+.homeview { position: relative; min-height: 0; }
+.modes { justify-self: center; display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--white);
+  border: 2px solid var(--border); box-shadow: var(--shadow-card); }
+.modes button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 18px; border-radius: 999px; border: 0;
+  background: transparent; color: var(--brand-dark); font-weight: 700; font-size: .98rem; transition: background-color .2s, color .2s; }
+.modes button svg { width: 20px; height: 20px; flex: none; }
+.modes button[aria-checked=true] { background: var(--brand); color: #fff; }
+
+.book { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; padding: 6px 0 6px; }
+.desk { position: relative; min-height: 0; container-type: size; display: grid; place-items: center; touch-action: pan-y; user-select: none; }
+.leafbox { position: relative; width: min(90vw, 48vh); height: min(60vh, 112vw); width: min(100cqw - 16px, (100cqh - 8px) * .8); height: min(100cqh - 8px, (100cqw - 16px) * 1.25); }
+.leafbox::before, .leafbox::after { content: ""; position: absolute; inset: 0; background: var(--sheet); border: 1px solid var(--border);
+  border-radius: 18px 6px 6px 18px; transform: translate(-5px, 5px); z-index: 0; }
+.leafbox::after { transform: translate(-10px, 10px); z-index: -1; background: #F7EDE6; }
+.leaf { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #fff; overflow: hidden;
+  border-radius: 18px 6px 6px 18px; box-shadow: var(--shadow-lift), inset -16px 0 18px -14px #4e0d1c38; cursor: pointer; backface-visibility: hidden; }
+.leaf .pic { min-height: 0; padding: 5% 6% 0; display: grid; place-items: center; }
+.leaf .pic svg, .leaf .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.leaf .cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6% 12px; color: var(--brand-dark); font-weight: 700; }
+.leaf .cap b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leaf .cap span { color: var(--muted); font-size: .9rem; flex: none; }
+.leaf .badge { position: absolute; top: 12px; left: 12px; background: var(--brand); color: #fff; font-size: .8rem; padding: 3px 10px; border-radius: 99px; }
+.leaf.cover, .leaf.end { grid-template-rows: none; place-items: center; align-content: center; gap: 10px; padding: 10%; text-align: center;
+  background: linear-gradient(165deg, var(--rose-soft) 0, var(--pink) 100%); }
+.leaf.cover::before, .leaf.end::before { content: ""; position: absolute; inset: 4%; border: 3px dashed #fff; border-radius: 14px 4px 4px 14px; pointer-events: none; }
+.leaf.cover .clogo { height: 30px; }
+.leaf.cover h2, .leaf.end h2 { margin: 0; font-family: var(--font-display); color: var(--brand); font-size: clamp(1.5rem, 8cqw, 2.6rem); line-height: 1.2; }
+.leaf.cover .chab, .leaf.end .chab { max-height: 42cqh; max-width: 80%; filter: drop-shadow(0 12px 18px #4e0d1c26); }
+.leaf.cover p, .leaf.end p { margin: 0; color: var(--brand-dark); font-weight: 700; }
+.leaf.turn-out, .leaf.turn-in { z-index: 3; transform-origin: right center; pointer-events: none; }
+.leaf.turn-out { animation: pageOut .55s ease-in forwards; }
+.leaf.turn-in { animation: pageIn .55s ease-out forwards; }
+@keyframes pageOut { to { transform: perspective(1600px) rotateY(88deg); filter: brightness(.8); } }
+@keyframes pageIn { from { transform: perspective(1600px) rotateY(88deg); filter: brightness(.8); } to { transform: none; filter: none; } }
+.bnav { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.bnav .round { width: 52px; height: 52px; box-shadow: var(--shadow-card); }
+.bnav #nextBtn svg { transform: scaleX(-1); }
+.bnav .count { min-width: 92px; text-align: center; color: var(--muted); font-weight: 700; }
+.bnav .btn { order: 9; flex-basis: 100%; max-width: 320px; }
+@media (min-width: 640px) { .bnav .btn { order: 0; flex-basis: auto; } }
+
 /* ---------- painting ---------- */
 .paint { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
 .view { position: relative; overflow: hidden; touch-action: none; border-radius: var(--r-lg); }
@@ -156,13 +199,19 @@ img { -webkit-user-drag: none; user-select: none; }
 <body>
 <div class="app" id="app">
   <header class="top">
-    <button class="round" id="backBtn" aria-label="رجوع إلى الصفحات" hidden></button>
+    <button class="round" id="backBtn" aria-label="رجوع" hidden></button>
     <img class="logo" src="img/logo.png" alt="حبكة">
     <h1 id="title">دفتر تلوين حبّوك</h1>
     <button class="round" id="undoBtn" aria-label="تراجع" hidden disabled></button>
     <button class="round" id="soundBtn" aria-pressed="true" aria-label="الصوت"></button>
   </header>
   <main class="stage">
+   <div class="home" id="home">
+    <div class="modes" id="modes" role="radiogroup" aria-label="طريقة العرض">
+      <button role="radio" data-mode="pages" aria-checked="true"></button>
+      <button role="radio" data-mode="book" aria-checked="false"></button>
+    </div>
+    <div class="homeview">
     <section class="gallery" id="gallery">
       <div class="hero">
         <img src="img/habbouk-full.webp" alt="حبّوك">
@@ -174,6 +223,18 @@ img { -webkit-user-drag: none; user-select: none; }
       <ul class="cards" id="cards"></ul>
       <p class="foot">يُحفظ تلوين كل صفحة على هذا الجهاز، فتكمّلونه متى شئتم.</p>
     </section>
+
+    <section class="book" id="book" hidden aria-label="الدفتر">
+      <div class="desk" id="desk"><div class="leafbox" id="leafbox"></div></div>
+      <div class="bnav">
+        <button class="round" id="prevBtn" aria-label="الصفحة السابقة"></button>
+        <span class="count" id="count" aria-live="polite"></span>
+        <button class="round" id="nextBtn" aria-label="الصفحة التالية"></button>
+        <button class="btn btn-primary" id="bookGo"></button>
+      </div>
+    </section>
+    </div>
+   </div>
 
     <section class="paint" id="paint" hidden>
       <div class="view" id="view">
@@ -231,6 +292,9 @@ const ICON = {
   eraser: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5l4 4L10 18H6l-2.5-2.5z"/><path d="M11 9l4 4M6 18h14"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+  brush: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l5 5L9.5 19.5H4.5v-5z"/><path d="M13 6l5 5"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
 };
 
@@ -452,7 +516,8 @@ function segment({ W, H: Ht, data }) {
 async function openPage(p) {
   S.page = p; S.undo = []; updUndo();
   $("#title").textContent = p.name;
-  $("#gallery").hidden = true; $("#paint").hidden = false; $("#backBtn").hidden = false; $("#undoBtn").hidden = false;
+  $("#home").hidden = true; $("#paint").hidden = false; $("#backBtn").hidden = false; $("#undoBtn").hidden = false;
+  $("#backBtn").setAttribute("aria-label", MODE === "book" ? "رجوع إلى الدفتر" : "رجوع إلى الصفحات");
   $("#busy").hidden = false; $("#board").style.visibility = "hidden";
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20)));
   try {
@@ -472,9 +537,9 @@ async function openPage(p) {
 function backToGallery() {
   if (G) saveThumb(true);
   G = null; S.page = null;
-  $("#paint").hidden = true; $("#gallery").hidden = false; $("#backBtn").hidden = true; $("#undoBtn").hidden = true;
+  $("#paint").hidden = true; $("#home").hidden = false; $("#backBtn").hidden = true; $("#undoBtn").hidden = true;
   $("#title").textContent = TITLE;
-  renderGallery();
+  if (MODE === "book") renderBook(); else renderGallery();
 }
 
 /* ================= painting ================= */
@@ -530,7 +595,7 @@ function persist() {
 }
 function saveThumb(now) {
   if (!G || !S.page || !Object.keys(G.fills).length) return;
-  const c = document.createElement("canvas"), k = 240 / G.W; c.width = 240; c.height = Math.round(G.H * k);
+  const c = document.createElement("canvas"), k = 480 / G.W; c.width = 480; c.height = Math.round(G.H * k);
   const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage($("#cv"), 0, 0, c.width, c.height);
   store.set(NS + "thumb:" + S.page.id, c.toDataURL("image/jpeg", .8));
 }
@@ -675,6 +740,11 @@ $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal" || e.
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("#modal").hidden) closeModal();
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && G) { e.preventDefault(); undo(); }
+  // In the book, the next page is to the left (Arabic books open from the right).
+  if (bookOpen() && $("#modal").hidden && !(e.target instanceof Element && e.target.closest("input"))) {
+    if (e.key === "ArrowLeft") { e.preventDefault(); turn(BI + 1); }
+    if (e.key === "ArrowRight") { e.preventDefault(); turn(BI - 1); }
+  }
 });
 const esc = (t) => t.replace(/[&<>"']/g, (ch) => "&#" + ch.charCodeAt(0) + ";");
 async function showPicture(done) {
@@ -712,6 +782,78 @@ $("#clearBtn").onclick = () => {
   };
 };
 
+/* ================= two ways to look: pages (a gallery) or a book ================= */
+// The choice is the reader's and stays on this device, with the book's open page.
+let MODE = store.get(NS + "view") === "book" ? "book" : "pages";
+let BI = Math.max(0, parseInt(store.get(NS + "bookpage"), 10) || 0), turning = false;
+const LAST = PAGES.length + 1;          // 0 cover, 1..N pages, N+1 the end
+const bookOpen = () => MODE === "book" && !$("#home").hidden;
+function setMode(m) {
+  MODE = m; store.set(NS + "view", m);
+  document.querySelectorAll("#modes button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === m)));
+  $("#gallery").hidden = m !== "pages"; $("#book").hidden = m !== "book";
+  if (m === "book") renderBook(); else renderGallery();
+}
+function leafHtml(i) {
+  if (i <= 0) return `<div class="leaf cover" data-i="0"><img class="clogo" src="img/logo.png" alt="حبكة"><h2>${esc(TITLE)}</h2>
+    <img class="chab" src="img/habbouk-full.webp" alt="حبّوك"><p>عدد الصفحات: ${PAGES.length}</p></div>`;
+  if (i > PAGES.length) return `<div class="leaf end" data-i="${i}"><img class="chab" src="img/habbouk-full.webp" alt="حبّوك"><h2>أحسنتم!</h2><p>وصلتم إلى آخر صفحة في الدفتر.</p></div>`;
+  const p = PAGES[i - 1];
+  return `<div class="leaf" data-i="${i}" role="button" aria-label="${esc("لوّنوا صفحة " + p.name)}"><div class="pic">${thumbFor(p)}</div>${store.get(NS + "fill:" + p.id) ? '<span class="badge">بدأنا بها</span>' : ""}<div class="cap"><b>${esc(p.name)}</b><span>${i} / ${PAGES.length}</span></div></div>`;
+}
+function renderBook() {
+  BI = Math.min(Math.max(BI, 0), LAST); store.set(NS + "bookpage", String(BI));
+  $("#leafbox").innerHTML = leafHtml(BI);
+  $("#prevBtn").disabled = BI === 0; $("#nextBtn").disabled = BI === LAST;
+  $("#count").textContent = BI === 0 ? "الغلاف" : BI === LAST ? "النهاية" : `صفحة ${BI} من ${PAGES.length}`;
+  const p = PAGES[BI - 1];
+  $("#bookGo").innerHTML = BI === 0 ? ICON.book + " افتحوا الدفتر"
+    : BI === LAST ? ICON.book + " إلى الغلاف"
+    : ICON.brush + (store.get(NS + "fill:" + p.id) ? " أكملوا التلوين" : " لوّنوا هذه الصفحة");
+}
+function turn(to) {
+  to = Math.min(Math.max(to, 0), LAST);
+  if (to === BI || turning) return;
+  tone(260, .14, { type: "triangle", to: 140, gain: .07 });
+  if (reduced) { BI = to; renderBook(); return; }
+  turning = true;
+  const box = $("#leafbox"), t = document.createElement("div");
+  if (to > BI) {                     // forward: the current page folds away over the spine
+    t.innerHTML = leafHtml(BI); BI = to; renderBook();
+    const g = t.firstElementChild; g.classList.add("turn-out"); g.setAttribute("aria-hidden", "true"); box.appendChild(g);
+    setTimeout(() => { g.remove(); turning = false; }, 580);
+  } else {                           // back: the earlier page comes back over the spine
+    t.innerHTML = leafHtml(to);
+    const g = t.firstElementChild; g.classList.add("turn-in"); g.setAttribute("aria-hidden", "true"); box.appendChild(g);
+    setTimeout(() => { BI = to; renderBook(); turning = false; }, 580);
+  }
+}
+function bookGo() {
+  if (BI === 0) return turn(1);
+  if (BI === LAST) return turn(0);
+  ctx(); openPage(PAGES[BI - 1]);
+}
+$("#modes").addEventListener("click", (e) => { const b = e.target.closest("button[data-mode]"); if (b && b.dataset.mode !== MODE) setMode(b.dataset.mode); });
+$("#prevBtn").innerHTML = ICON.back; $("#prevBtn").onclick = () => turn(BI - 1);
+$("#nextBtn").innerHTML = ICON.back; $("#nextBtn").onclick = () => turn(BI + 1);
+$("#bookGo").onclick = bookGo;
+// Swipe like a real Arabic book: pull the page to the right for the next one. A plain tap opens the page.
+{
+  let sx = 0, sy = 0, down = false, swiped = false;
+  const desk = $("#desk");
+  desk.addEventListener("pointerdown", (e) => { down = true; swiped = false; sx = e.clientX; sy = e.clientY; });
+  desk.addEventListener("pointerup", (e) => {
+    if (!down) return; down = false;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) { swiped = true; turn(BI + (dx > 0 ? 1 : -1)); }
+  });
+  desk.addEventListener("pointercancel", () => { down = false; });
+  desk.addEventListener("click", (e) => {
+    if (swiped) { swiped = false; return; }
+    if (e.target.closest(".leaf") && !turning) bookGo();
+  });
+}
+
 /* ================= header ================= */
 const sb = $("#soundBtn");
 const syncSound = () => { sb.innerHTML = S.sound ? ICON.on : ICON.off; sb.setAttribute("aria-pressed", S.sound); };
@@ -726,7 +868,9 @@ $("#doneBtn").innerHTML = ICON.star + " خلّصت!";
 const TITLE = KID ? `دفتر تلوين ${KID}` : "دفتر تلوين حبّوك";
 $("#title").textContent = TITLE; if (KID) document.title = TITLE;
 if (KID) $("#hello").textContent = `يلا يا ${KID} نلوّن مع حبّوك!`;
-syncSound(); renderPalette(); renderGallery();
+document.querySelector('#modes [data-mode="pages"]').innerHTML = ICON.grid + " صفحات";
+document.querySelector('#modes [data-mode="book"]').innerHTML = ICON.book + " دفتر";
+syncSound(); renderPalette(); setMode(MODE);
 syncCur();
 }
 </script>

@@ -58,6 +58,8 @@ export interface Game {
   tagline: string;
   /** true = أي زائر يلعب في /game. false = يرى الزوار بطاقات الأمثلة فقط، والأدمن يلعب للتجربة */
   open: boolean;
+  /** true = يستطيع اللاعبون فتح غرفة أونلاين بالرمز (/game/online)، كل لاعب من جهازه. تتبع «open»: والزوار لا يلعبون إلا واللعبة مفتوحة */
+  online: boolean;
   /** سطر يراه الزوار فوق الأمثلة واللعبة مغلقة */
   closedNote: string;
   minPlayers: number;
@@ -256,6 +258,7 @@ export function defaultGame(): Game {
     title: 'حبكتك مع الأصحاب',
     tagline: 'جاوب أو نفّذ تحدياً: لعبة بطاقات للأصدقاء من عمر 10 إلى 13 سنة',
     open: false,
+    online: true,
     closedNote: DEFAULT_CLOSED_NOTE,
     minPlayers: 3,
     maxPlayers: 6,
@@ -292,7 +295,7 @@ export function defaultGame(): Game {
  */
 export function refreshDeck(g: Game): Game {
   const d = defaultGame();
-  return { ...d, title: g.title, tagline: g.tagline, open: g.open, closedNote: g.closedNote, minPlayers: g.minPlayers, maxPlayers: g.maxPlayers };
+  return { ...d, title: g.title, tagline: g.tagline, open: g.open, online: g.online, closedNote: g.closedNote, minPlayers: g.minPlayers, maxPlayers: g.maxPlayers };
 }
 
 // ─────────────────────────────── تنظيف البيانات (عند القراءة وعند الاستيراد)
@@ -363,6 +366,7 @@ export function sanitizeGame(raw: unknown): Game {
     title: str(r.title, 80) || def.title,
     tagline: str(r.tagline, 160),
     open: r.open === true,
+    online: r.online !== false,
     closedNote: typeof r.closedNote === 'string' ? str(r.closedNote, 200) : DEFAULT_CLOSED_NOTE,
     minPlayers,
     maxPlayers: Math.max(minPlayers, int(r.maxPlayers, 1, 12, def.maxPlayers)),

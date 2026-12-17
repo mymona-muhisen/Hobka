@@ -88,6 +88,15 @@ const SCHEMA = [
     data TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+  // online game rooms (see lib/room.ts): state is JSON, ver guards concurrent writes, expires_at in ms
+  `CREATE TABLE IF NOT EXISTS game_rooms (
+    code TEXT PRIMARY KEY,
+    state TEXT NOT NULL,
+    ver INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS rate_limits (
     key TEXT PRIMARY KEY,
     count INTEGER NOT NULL,

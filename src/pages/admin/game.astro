@@ -70,6 +70,7 @@ if (Astro.request.method === 'POST') {
 
     if (action === 'access') {
       game.open = f.get('open') === '1';
+      game.online = f.get('online') === 'on';
       game.closedNote = g('closedNote', 200);
       openId = '';
       ok = game.open ? 'اللعبة مفتوحة الآن لكل الزوار ✓' : 'اللعبة مغلقة الآن: الزوار يرون بطاقات الأمثلة فقط ✓';
@@ -215,9 +216,10 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
       <label class="cb"><input type="radio" name="open" value="0" checked={!game.open} />مغلقة: الزوار يرون بطاقات الأمثلة فقط</label>
       <label class="cb"><input type="radio" name="open" value="1" checked={game.open} />مفتوحة: أي زائر يلعب اللعبة كاملة</label>
     </fieldset>
+    <label class="cb wide"><input type="checkbox" name="online" checked={game.online} />اللعب أونلاين: يفتح أحدهم غرفة برمز، ويدخلها أصحابه كل واحد من جهازه (يعمل حين تكون اللعبة مفتوحة، ولك دائماً للتجربة)</label>
     <label class="wide">سطر يراه الزوار فوق الأمثلة<input name="closedNote" value={game.closedNote} maxlength="200" placeholder={DEFAULT_CLOSED_NOTE} /></label>
     <p class="wide muted">لاختيار الأمثلة: علّمي «مثال للزوار» على البطاقة (حتى {SAMPLES_PER_SECTION} في كل قسم). القسم الذي لا مثال فيه تظهر منه أول بطاقة. المفاجأة تظهر مع السؤال كما في اللعب.</p>
-    <div class="acts wide"><button class="abtn primary" type="submit">حفظ</button><a class="abtn" href="/game" target="_blank">فتح صفحة اللعبة</a></div>
+    <div class="acts wide"><button class="abtn primary" type="submit">حفظ</button><a class="abtn" href="/game" target="_blank">فتح صفحة اللعبة</a>{game.online && <a class="abtn" href="/game/online" target="_blank">فتح اللعب أونلاين</a>}</div>
   </form>
 
   <h2 class="sec">الأقسام (الكومات)</h2>

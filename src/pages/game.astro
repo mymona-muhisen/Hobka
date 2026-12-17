@@ -106,6 +106,7 @@ Astro.response.headers.set('Cache-Control', full.open ? 'public, max-age=60' : '
             {gains.some((g) => g.x) && <a href="#gains">ماذا يكسب طفلك؟</a>}
             {game.charter.length > 0 && <a href="#safe">الأمان</a>}
             <a href="#play">{canPlay ? 'جرّبوا جولة' : 'بطاقات من اللعبة'}</a>
+            {full.online && (canPlay ? ready : groups.length > 0) && <a href="#online">اللعب أونلاين</a>}
           </nav>
         </div>
         {heroMain && heroMain.cards.length > 0 && (
@@ -249,6 +250,21 @@ Astro.response.headers.set('Cache-Control', full.open ? 'public, max-age=60' : '
               </div>
               <p class="oerr" id="keyErr" role="alert">{keyError}</p>
             </form>
+            {full.online && (
+              <div class="box onsteps" id="online">
+                <h2>كيف تلعبون أونلاين؟</h2>
+                <p class="note">كلٌّ في بيته، وكل واحد يلعب من جهازه.</p>
+                <ol class="rules">
+                  <li>يفتح واحد منكم غرفة من صفحة اللعب أونلاين. فتح الغرفة يحتاج رمز دخول للعبة، أما بقية اللاعبين فيكفيهم رمز الغرفة.</li>
+                  <li>يظهر لصاحب الغرفة رمزها ورابطها، فيرسل أحدهما لأصحابه.</li>
+                  <li>يدخل كل واحد من جهازه، ويكتب رمز الغرفة واسمه فقط. تحتاجون من {game.minPlayers} إلى {game.maxPlayers} لاعبين.</li>
+                  <li>يختار صاحب الغرفة الدروع والنجوم، ثم يضغط «ابدأ اللعب» حين يدخل الجميع.</li>
+                  <li>تتكلمون على مكالمتكم المعتادة، مثل واتساب أو زوم. البطاقة والمؤقت والنجوم تظهر عند الجميع في اللحظة نفسها.</li>
+                </ol>
+                <p class="note on-safe">لا محادثة ولا صوت ولا صور داخل الموقع، والأسماء فقط تظهر للاعبين. الغرفة تُحذف وحدها بعد ثلاث ساعات من آخر حركة فيها.</p>
+                <div class="row center"><a class="b pri" href="/game/online">ادخلوا غرفة برمزها</a></div>
+              </div>
+            )}
             {groups.map((g) => (
               <figure class="sgroup">
                 <figcaption>{g.label}</figcaption>
@@ -293,12 +309,27 @@ Astro.response.headers.set('Cache-Control', full.open ? 'public, max-age=60' : '
                 </fieldset>
               )}
               <button class="b pri start" id="go" type="button">ابدأ اللعب</button>
-              {full.online && <p class="note center on-link"><a href="/game/online">كلٌّ في بيته؟ العبوا أونلاين، كل واحد من جهازه</a></p>}
+              {full.online && <p class="note center on-link"><a href="#online">كلٌّ في بيته؟ هذه خطوات اللعب أونلاين</a></p>}
             </div>
             <div class="box">
               {game.rules.length > 0 && <><h2>القواعد</h2><ol class="rules">{game.rules.map((r) => <li>{r}</li>)}</ol></>}
               {game.charter.length > 0 && <><h2 class="ch">ميثاق الأمان</h2><ol class="rules charter">{game.charter.map((r) => <li>{r}</li>)}</ol></>}
             </div>
+            {full.online && (
+              <div class="box onsteps" id="online">
+                <h2>كيف تلعبون أونلاين؟</h2>
+                <p class="note">كلٌّ في بيته، وكل واحد يلعب من جهازه.</p>
+                <ol class="rules">
+                  <li>يضغط واحد منكم «افتحوا غرفة أونلاين» ويكتب اسمه، فتُفتح غرفة جديدة.</li>
+                  <li>يظهر لصاحب الغرفة رمزها ورابطها، فيرسل أحدهما لأصحابه.</li>
+                  <li>يدخل كل واحد من جهازه، ويكتب رمز الغرفة واسمه فقط. تحتاجون من {game.minPlayers} إلى {game.maxPlayers} لاعبين.</li>
+                  <li>يختار صاحب الغرفة الدروع والنجوم، ثم يضغط «ابدأ اللعب» حين يدخل الجميع.</li>
+                  <li>تتكلمون على مكالمتكم المعتادة، مثل واتساب أو زوم. البطاقة والمؤقت والنجوم تظهر عند الجميع في اللحظة نفسها.</li>
+                </ol>
+                <p class="note on-safe">لا محادثة ولا صوت ولا صور داخل الموقع، والأسماء فقط تظهر للاعبين. الغرفة تُحذف وحدها بعد ثلاث ساعات من آخر حركة فيها.</p>
+                <div class="row center"><a class="b pri" href="/game/online">افتحوا غرفة أونلاين</a></div>
+              </div>
+            )}
           </div>
 
           <div id="game" hidden>

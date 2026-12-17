@@ -178,7 +178,7 @@ export const defaultItems: Record<ItemId, Item> = {
     cost: 0, // PLACEHOLDER
     sort: 6,
     name: { ar: 'حبكتك مع الأصحاب', en: 'Hobka Talk with friends' },
-    desc: { ar: 'لعبة بطاقات جماعية للأصدقاء من عمر 10 إلى 13 سنة: أسئلة تفتح الحديث، ومفاجآت تغيّر طريقة الإجابة، وتحديات يحلّها الفريق معاً. من 3 إلى 6 لاعبين، بلا فائز ولا خاسر.', en: 'A group card game for friends aged 10 to 13: questions that open up conversation, surprises that change how you answer, and challenges the team solves together. 3 to 6 players, no winners or losers.' },
+    desc: { ar: 'لعبة «جاوب أو نفّذ تحدياً» للأصدقاء من عمر 10 إلى 13 سنة: أسئلة تفتح الحديث، ومفاجآت تغيّر طريقة الإجابة، وتحديات سريعة لمن لا يريد الإجابة. من 3 إلى 6 لاعبين، مع نجوم ودروع يشغّلونها متى أرادوا.', en: 'An answer-or-dare card game for friends aged 10 to 13: questions that open up conversation, surprises that change how you answer, and quick challenges for anyone who would rather not answer. 3 to 6 players, with optional stars and shields.' },
     personalized: false,
     status: 'available',
     addonPrice: 5.5,

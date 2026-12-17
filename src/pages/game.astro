@@ -27,10 +27,10 @@ const heroWith = heroMain ? shown.find((f) => f.mode === 'with' && f.with === he
 const heroCombos = heroMain ? heroMain.cards.length * (heroWith ? heroWith.cards.length : 1) : 0;
 
 const GAINS = [
-  { h: 'يعبّر عن رأيه بثقة', p: 'أسئلة بلا إجابة صحيحة أو خاطئة، يقول فيها كل طفل رأيه ويسمع رأي غيره.', want: 'q9', sec: 'questions', style: 'cream' },
-  { h: 'يتدرّب على اللطف', p: 'مواقف من يومه، مثل مجموعات الواتساب والوعود مع الأصدقاء، يفكّر فيها بصوت عالٍ.', want: 'q5', sec: 'questions', style: 'cream' },
-  { h: 'يعمل مع الفريق', p: 'في التحديات ينجح الجميع معاً أو يحاولون من جديد، بلا فائز ولا خاسر.', want: 'c3', sec: 'challenges', style: 'maroon' },
-  { h: 'يضحك ويكسر الخجل', p: 'المفاجآت تحوّل الإجابة إلى غناء أو همس أو تمثيل، فيضحك الجميع معاً.', want: 's4', sec: 'surprises', style: 'rose' },
+  { h: 'يعبّر عن رأيه بثقة', p: 'أسئلة بلا إجابة صحيحة أو خاطئة، يقول فيها كل طفل رأيه ويسمع رأي غيره.', want: 'q25', sec: 'questions', style: 'cream' },
+  { h: 'يتدرّب على اللطف', p: 'مواقف من يومه، مثل مجموعات الواتساب والوعود مع الأصدقاء، يفكّر فيها بصوت عالٍ.', want: 'q35', sec: 'questions', style: 'cream' },
+  { h: 'يجرؤ ويكسر الخجل', p: 'من لا يريد الإجابة يختار تحدياً سريعاً ومضحكاً، بلا لمس ولا إحراج، ويكسب نجمتين.', want: 'c5', sec: 'challenges', style: 'maroon' },
+  { h: 'يضحك مع أصحابه', p: 'المفاجآت تحوّل الإجابة إلى غناء أو همس أو تمثيل، فيضحك الجميع معاً.', want: 's4', sec: 'surprises', style: 'rose' },
 ];
 const all: Pick[] = shown.flatMap((sec) => sec.cards.map((card) => ({ sec, card })));
 const fits = (g: (typeof GAINS)[number], x: Pick) => x.sec.id === g.sec || x.sec.style === g.style;
@@ -49,18 +49,21 @@ const deck = publicGame(full);
 const PILE_NOTE: Record<string, string> = {
   questions: 'عن الرأي والصداقة والخيال والمواقف اليومية',
   surprises: 'غناء، همس، تمثيل، لهجات، وتغيير من يجيب',
-  challenges: 'يتعاون فيها الفريق كله، بلا فائز ولا خاسر',
+  challenges: 'لمن لا يريد الإجابة: سريعة ومضحكة، بلا لمس ولا أكل',
 };
 const piles = deck.sections.map((s) => ({ n: s.cards.length, name: s.name, p: PILE_NOTE[s.id] ?? s.note, dk: s.style === 'maroon' }));
 const total = piles.reduce((a, x) => a + x.n, 0);
 const pileTitle = piles.length === 1 ? 'كومة واحدة، ولعب لا يتكرر' : piles.length === 3 ? 'ثلاث كومات، ولعب لا يتكرر' : piles.length === 2 ? 'كومتان، ولعب لا يتكرر' : `${piles.length} كومات، ولعب لا يتكرر`;
 const deckPicks = deck.sections.filter((s) => s.mode === 'pick');
 const pileLead = deckPicks.length
-  ? 'في كل دور يختار اللاعب: ' + deckPicks.map((s) => {
+  ? (deckPicks.length === 1 ? 'في كل دور: ' : 'في كل دور يختار اللاعب: ') + deckPicks.map((s) => {
       const f = deck.sections.filter((x) => x.mode === 'with' && x.with === s.id);
-      return s.face + (f.length ? ' ومعه ' + f.map((x) => x.face).join(' و') : '');
+      const alt = deck.sections.filter((x) => x.mode === 'instead' && x.with === s.id);
+      return s.face + (f.length ? ' ومعه ' + f.map((x) => x.face).join(' و') : '') + (alt.length ? '، فيجيب اللاعب أو يسحب من كومة «' + alt.map((x) => x.name).join('» أو «') + '» بدلاً منه' : '');
     }).join('، أو ') + '.'
   : '';
+// sections drawn "instead" of a pile (answer or dare), as the players see them
+const alts = game.sections.filter((s) => s.mode === 'instead');
 Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'public, max-age=60');
 ---
 <Base lang="ar" title={`${game.title} | حبكة`} description={game.tagline || undefined} noindex>
@@ -71,7 +74,7 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
           <p class="lp-kick"><img src="/game/pink.png" alt="" width="34" height="30" />{game.title}</p>
           <span class="age"><img src="/game/maroon.png" alt="" width="22" height="19" />لعمر 10 إلى 13 سنة</span>
           <h1>سهرة بلا شاشات،<br /><span>وضحك حقيقي مع الأصحاب</span></h1>
-          <p class="lp-lead">لعبة بطاقات جماعية من حبكتك: أسئلة تفتح الحديث، ومفاجآت تغيّر طريقة الإجابة، وتحديات يحلّها الفريق معاً. لا فائز ولا خاسر، والجميع يخرج بذكرى جديدة.</p>
+          <p class="lp-lead">{alts.length ? 'جاوب أو نفّذ تحدياً: أسئلة تفتح الحديث، ومفاجآت تغيّر طريقة الإجابة، ومن لا يريد الإجابة ينفّذ تحدياً سريعاً بدلاً منها. نجوم لمن يجرؤ، وضحك للجميع.' : 'لعبة بطاقات جماعية من حبكتك: أسئلة تفتح الحديث، ومفاجآت تغيّر طريقة الإجابة. والجميع يخرج بذكرى جديدة.'}</p>
           <div class="lp-row">
             {heroMain && heroMain.cards.length > 0 && <button class="lp-btn lp-w" id="heroDraw" type="button">{heroCombos > 1 ? 'اسحبوا بطاقة الآن' : 'اقلبوا البطاقة'}</button>}
             <a class="lp-btn lp-o" href="#play">{canPlay ? 'جرّبوا جولة كاملة' : 'شاهدوا بطاقات منها'}</a>
@@ -172,7 +175,10 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
               <div class={`lp-num${x.dk ? ' dk' : ''}`}><b>{x.n}</b><span class="h">{x.name}</span>{x.p && <span class="p">{x.p}</span>}</div>
             ))}
             {game.shields > 0 && (
-              <div class="lp-num"><b>{game.shields}</b><span class="h">{game.shields === 1 ? 'درع' : game.shields === 2 ? 'درعان' : 'دروع'}</span><span class="p">لكل لاعب، يتخطى بها أي بطاقة لا يريدها</span></div>
+              <div class="lp-num"><b>{game.shields}</b><span class="h">{game.shields === 1 ? 'درع' : game.shields === 2 ? 'درعان' : 'دروع'}</span><span class="p">لكل لاعب، يتخطى بها أي بطاقة. تشغّلونها أو توقفونها قبل اللعب</span></div>
+            )}
+            {game.stars && alts.length > 0 && (
+              <div class="lp-num"><b>★</b><span class="h">نجوم</span><span class="p">الإجابة نجمة والتحدي نجمتان، ونجم الجلسة في النهاية</span></div>
             )}
           </div>
         </div>
@@ -245,6 +251,13 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
               <p class="note">من {game.minPlayers} إلى {game.maxPlayers} لاعبين. ضعوا الهاتف في وسط الطاولة واكتبوا أسماءكم.</p>
               <div class="names" id="names"></div>
               <div class="row"><button class="b sec" id="add" type="button">إضافة لاعب</button><span class="note" id="cnt"></span></div>
+              {(game.shields > 0 || game.stars) && (
+                <fieldset class="opts">
+                  <legend>اختاروا طريقة اللعب</legend>
+                  {game.shields > 0 && <label class="tg"><input type="checkbox" id="useSh" checked /><span><b>الدروع</b>{game.shields} لكل لاعب، يتخطى بها أي بطاقة لا يريدها</span></label>}
+                  {game.stars && <label class="tg"><input type="checkbox" id="useSt" checked /><span><b>النجوم</b>{alts.length ? 'الإجابة نجمة والتحدي نجمتان، ونجم الجلسة في النهاية' : 'نجمة لكل بطاقة، ونجم الجلسة في النهاية'}</span></label>}
+                </fieldset>
+              )}
               <button class="b pri start" id="go" type="button">ابدأ اللعب</button>
             </div>
             <div class="box">
@@ -290,10 +303,10 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
 
 <script>
   type Card = { id: string; text: string; title?: string; secs?: number; action?: string };
-  type Sec = { id: string; name: string; face: string; note: string; style: string; mode: 'pick' | 'with'; with?: string; cards: Card[] };
-  type Data = { minPlayers: number; maxPlayers: number; turns: number; shields: number; swaps: number; sections: Sec[] };
+  type Sec = { id: string; name: string; face: string; note: string; style: string; mode: 'pick' | 'with' | 'instead'; with?: string; cards: Card[] };
+  type Data = { minPlayers: number; maxPlayers: number; turns: number; shields: number; swaps: number; stars?: boolean; sections: Sec[] };
   type Drawn = { sec: Sec; card: Card; n: number };
-  type Player = { n: string; sh: number; sw: number; turns: number };
+  type Player = { n: string; sh: number; sw: number; turns: number; stars: number };
 
   const D: Data = JSON.parse(document.getElementById('game-data')!.textContent || '{}');
   const $ = (id: string) => document.getElementById(id)!;
@@ -376,6 +389,7 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
   function start() {
     const picks = D.sections.filter((s) => s.mode === 'pick');
     const followers = (id: string) => D.sections.filter((s) => s.mode === 'with' && s.with === id);
+    const insteadOf = (id: string) => D.sections.filter((s) => s.mode === 'instead' && s.with === id);
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
     const shuffle = <T,>(a: T[]) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -386,8 +400,8 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
     let timer: ReturnType<typeof setInterval> | null = null;
     let G: {
       pl: Player[]; cur: number; turn: number; decks: Record<string, { c: Card; n: number }[]>; played: number;
-      stats: Record<string, number>; shieldsUsed: number;
-      hand: null | { main: Drawn; extra: Drawn[]; bonus: Drawn | null; phase: 'answer' | 'bonus'; who: number | null };
+      stats: Record<string, number>; shieldsUsed: number; sh: boolean; st: boolean; alts: number;
+      hand: null | { main: Drawn; extra: Drawn[]; bonus: Drawn | null; phase: 'answer' | 'bonus'; who: number | null; alt: boolean };
     };
 
     // ── setup
@@ -410,10 +424,12 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       if (document.body.classList.contains('gm-fs')) { area.scrollTop = 0; return; }
       $(id).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
     }
+    const opt = (id: string) => { const el = document.getElementById(id) as HTMLInputElement | null; return !!el && el.checked; };
     function newGame() {
+      const sh = D.shields > 0 && opt('useSh'), st = !!D.stars && opt('useSt');
       G = {
-        pl: names.map((n, i) => ({ n: n || 'لاعب ' + (i + 1), sh: D.shields, sw: 0, turns: 0 })),
-        cur: 0, turn: 1, decks: {}, played: 0, stats: {}, shieldsUsed: 0, hand: null,
+        pl: names.map((n, i) => ({ n: n || 'لاعب ' + (i + 1), sh: sh ? D.shields : 0, sw: 0, turns: 0, stars: 0 })),
+        cur: 0, turn: 1, decks: {}, played: 0, stats: {}, shieldsUsed: 0, sh, st, alts: 0, hand: null,
       };
       show('game'); nextView();
     }
@@ -425,7 +441,7 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
     const left = (sec: Sec) => (G.decks[sec.id] ? G.decks[sec.id].length : sec.cards.length) || sec.cards.length;
 
     function renderPlayers() {
-      $('pls').innerHTML = G.pl.map((p, i) => `<div class="pl ${i === G.cur ? 'on' : ''}">${esc(p.n)}<span class="sh" aria-label="${p.sh} دروع">${`<img src="/game/${i === G.cur ? 'pink' : 'maroon'}.png" alt="">`.repeat(p.sh)}</span>${D.swaps && p.sw >= D.swaps ? '<span class="sw">بدّل</span>' : ''}</div>`).join('');
+      $('pls').innerHTML = G.pl.map((p, i) => `<div class="pl ${i === G.cur ? 'on' : ''}">${esc(p.n)}${G.st ? `<span class="stc" aria-label="${p.stars} نجوم">★ ${p.stars}</span>` : ''}${G.sh ? `<span class="sh" aria-label="${p.sh} دروع">${`<img src="/game/${i === G.cur ? 'pink' : 'maroon'}.png" alt="">`.repeat(p.sh)}</span>` : ''}${D.swaps && p.sw >= D.swaps ? '<span class="sw">بدّل</span>' : ''}</div>`).join('');
     }
     function head() {
       $('turnLbl').textContent = `الدور ${G.turn} من ${D.turns}`;
@@ -448,7 +464,7 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-p]');
       if (!b) return;
       const sec = picks.find((s) => s.id === b.dataset.p)!;
-      G.hand = { main: draw(sec), extra: followers(sec.id).map(draw), bonus: null, phase: 'answer', who: null };
+      G.hand = { main: draw(sec), extra: followers(sec.id).map(draw), bonus: null, phase: 'answer', who: null, alt: false };
       renderPlay();
     });
 
@@ -461,7 +477,7 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       const hand = [h.main, ...h.extra];
       const has = (a: string) => hand.find((d) => d.card.action === a);
       $('choose').hidden = true; $('playArea').hidden = false;
-      let cards = hand.map((d, i) => cardHTML(d, d.sec.face, i > 0 && d.card.action === 'shield' ? 'glow' : '')).join('');
+      let cards = hand.map((d, i) => cardHTML(d, d.sec.face, i > 0 && d.card.action === 'shield' && G.sh ? 'glow' : '')).join('');
       if (h.bonus) cards += cardHTML(h.bonus, h.bonus.sec.face + ' للجميع', 'x');
       let tip = '', acts = '', pick = '';
       const timers = hand.filter((d) => d.card.secs).map((d) => d.card.secs!);
@@ -469,24 +485,29 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
         $('whoSub').textContent = 'بطاقة إضافية: يجيب عنها كل اللاعبين بالترتيب';
         acts = `<button type="button" class="b pri" data-a="done">أجاب الجميع</button>`;
       } else {
-        $('whoSub').textContent = h.extra.length ? 'اقرأ البطاقات بصوت عالٍ، ثم أجب' : 'اقرأ البطاقة بصوت عالٍ، ثم العبوا';
+        const alts = h.alt ? [] : insteadOf(h.main.sec.id);
+        $('whoSub').textContent = h.alt ? 'نفّذ التحدي، والباقون يشاهدون ويشجّعون'
+          : alts.length ? (h.extra.length ? 'اقرأ البطاقتين بصوت عالٍ: أجب، أو نفّذ تحدياً بدلاً منها' : 'اقرأ البطاقة بصوت عالٍ: أجب، أو نفّذ تحدياً بدلاً منها')
+          : h.extra.length ? 'اقرأ البطاقات بصوت عالٍ، ثم أجب' : 'اقرأ البطاقة بصوت عالٍ، ثم العبوا';
         const who = has('friend') || has('pass');
         if (who && G.pl.length > 1) {
           const others = G.pl.map((_, i) => i).filter((i) => i !== G.cur);
           pick = `<b>${who.card.action === 'friend' ? 'من يجيب عنك؟' : 'من يجيب بعدك؟'}</b><div class="row center">${others.map((i) => `<button type="button" class="${h.who === i ? 'on' : ''}" data-f="${i}">${esc(G.pl[i].n)}</button>`).join('')}</div>`;
         }
         if (has('all')) tip = 'كل لاعب يجيب، بدءاً منك.';
-        if (has('shield')) tip = 'ستأخذ درعاً إضافياً بعد دورك.';
+        if (has('shield') && G.sh) tip = 'ستأخذ درعاً إضافياً بعد دورك.';
         const extra = has('extra');
+        const gain = G.st ? (h.alt ? ' (+2 ★)' : ' (+1 ★)') : '';
         acts = extra
-          ? `<button type="button" class="b pri" data-a="bonus">انتهيت، اسحب بطاقة للجميع</button>`
-          : `<button type="button" class="b pri" data-a="done">انتهى دوري</button>`;
+          ? `<button type="button" class="b pri" data-a="bonus">أجبت، اسحب بطاقة للجميع${gain}</button>`
+          : `<button type="button" class="b pri" data-a="done">${h.alt ? 'نفّذت التحدي' : alts.length ? 'أجبت' : 'انتهى دوري'}${gain}</button>`;
+        for (const x of alts) acts += `<button type="button" class="b alt" data-a="alt" data-s="${esc(x.id)}">بدلاً منها: ${esc(x.face)}${G.st ? ' (+2 ★)' : ''}</button>`;
         for (const s of timers) acts += `<button type="button" class="b sec" data-a="timer" data-s="${s}">ابدأ المؤقت (${s} ثانية)</button>`;
         if (h.extra.length && D.swaps > 0) {
           const used = p.sw >= D.swaps;
           acts += `<button type="button" class="b sec" data-a="swap" ${used ? 'disabled' : ''}>${used ? 'استخدمت التبديل' : 'بدّل ' + esc(h.extra.map((d) => d.sec.face).join(' و'))}</button>`;
         }
-        if (D.shields > 0 || p.sh > 0) acts += `<button type="button" class="b ghost sk" data-a="skip" ${p.sh < 1 ? 'disabled' : ''}><img src="/game/maroon.png" alt="">تخطَّ بالدرع</button>`;
+        if (G.sh) acts += `<button type="button" class="b ghost sk" data-a="skip" ${p.sh < 1 ? 'disabled' : ''}><img src="/game/maroon.png" alt="">${p.sh < 1 ? 'لا دروع باقية' : 'تخطَّ بالدرع'}</button>`;
       }
       $('tbl').innerHTML = cards;
       $('pick').hidden = !pick; $('pick').innerHTML = pick;
@@ -503,7 +524,8 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       if (skipped) { p.sh--; G.shieldsUsed++; }
       else {
         for (const d of [h.main, ...h.extra, ...(h.bonus ? [h.bonus] : [])]) { G.stats[d.sec.id] = (G.stats[d.sec.id] ?? 0) + 1; G.played++; }
-        if ([h.main, ...h.extra].some((d) => d.card.action === 'shield')) p.sh++;
+        if (G.sh && [h.main, ...h.extra].some((d) => d.card.action === 'shield')) p.sh++;
+        if (G.st) p.stars += h.alt ? 2 : 1;
       }
       p.turns++;
       if (G.turn >= D.turns) { endGame(); return; }
@@ -517,6 +539,13 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       else if (a === 'skip') finishTurn(true);
       else if (a === 'swap') { p.sw++; h.extra = h.extra.map((d) => draw(d.sec)); head(); renderPlay(); }
       else if (a === 'bonus') { h.bonus = draw(h.main.sec); h.phase = 'bonus'; renderPlay(); }
+      else if (a === 'alt') {
+        const sec = insteadOf(h.main.sec.id).find((x) => x.id === b.dataset.s);
+        if (!sec) return;
+        G.alts++;
+        G.hand = { main: draw(sec), extra: [], bonus: null, phase: 'answer', who: null, alt: true };
+        renderPlay();
+      }
       else if (a === 'timer') startTimer(b, +b.dataset.s!);
     });
     $('pick').addEventListener('click', (e) => {
@@ -527,9 +556,16 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
     function endGame() {
       stopTimer(); show('end');
       const turns = G.pl.reduce((a, p) => a + p.turns, 0);
-      $('endMsg').textContent = `لعبتم ${turns} ${turns >= 3 && turns <= 10 ? 'أدوار' : 'دوراً'} معاً. لا فائز ولا خاسر، فقط ذكريات جديدة مع الأصحاب.`;
-      const rows: [number, string][] = D.sections.filter((s) => G.stats[s.id]).map((s) => [G.stats[s.id], s.name]);
-      if (D.shields > 0) rows.push([G.shieldsUsed, 'دروع استُخدمت']);
+      const played = `لعبتم ${turns} ${turns >= 3 && turns <= 10 ? 'أدوار' : 'دوراً'} معاً.`;
+      const top = G.st ? Math.max(0, ...G.pl.map((p) => p.stars)) : 0;
+      const stars = G.pl.filter((p) => top > 0 && p.stars === top);
+      $('endMsg').textContent = !G.st ? `${played} لا فائز ولا خاسر، فقط ذكريات جديدة مع الأصحاب.`
+        : !stars.length ? `${played} لم يجمع أحد نجوماً هذه المرة، فجرّبوا جولة أخرى!`
+        : stars.length === 1 ? `${played} نجم الجلسة: ${stars[0].n} (★ ${top}) ✨`
+        : `${played} نجوم الجلسة: ${stars.map((p) => p.n).join(' و')} (★ ${top} لكل واحد) ✨`;
+      const rows: [number | string, string][] = G.st ? [...G.pl].sort((a, b) => b.stars - a.stars).map((p) => [`★ ${p.stars}`, p.n]) : [];
+      rows.push(...D.sections.filter((s) => G.stats[s.id]).map((s) => [G.stats[s.id], s.name] as [number, string]));
+      if (G.sh) rows.push([G.shieldsUsed, 'دروع استُخدمت']);
       $('stats').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${esc(l)}</span></div>`).join('');
     }
     // ── full screen while playing: the play area covers the page, and the browser goes full screen where it can
@@ -733,6 +769,15 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
   .gm .pl .sh { display: inline-flex; gap: 2px; }
   .gm .pl .sh img { width: 18px; }
   .gm .pl .sw { font-size: 0.8rem; opacity: 0.75; }
+  .gm .pl .stc { font-size: 0.85rem; font-weight: 800; color: #b2436c; }
+  .gm .pl.on .stc { color: var(--rose); }
+  .gm .opts { border: 2px dashed var(--line); border-radius: 16px; padding: 10px 14px 12px; margin: 14px 0; display: grid; gap: 10px; }
+  .gm .opts legend { font-weight: 800; padding: 0 6px; color: var(--maroon); }
+  .gm .tg { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .gm .tg input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--maroon); flex: none; }
+  .gm .tg b { display: block; color: var(--maroon); }
+  .gm .tg span { font-size: 0.95rem; color: var(--soft); }
+  .gm .b.alt { background: #b2436c; color: #fff; }
   .gm .who { text-align: center; margin: 18px 0 6px; }
   .gm .who h2 { font-size: clamp(1.8rem, 6vw, 2.6rem); margin: 0; }
   .gm .who p { margin: 4px 0 0; color: var(--soft); }

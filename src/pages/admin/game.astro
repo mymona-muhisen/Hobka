@@ -62,6 +62,7 @@ if (Astro.request.method === 'POST') {
       c.title = g('title', LIMITS.title) || undefined;
       const secs = int('secs', 0, 600, 'المؤقت بالثواني');
       c.secs = secs || undefined;
+      c.hold = (secs > 0 && f.get('hold') === 'on') || undefined;
       const a = g('card_action', 10);
       c.action = a && a in ACTIONS ? (a as CardAction) : undefined;
     };
@@ -69,6 +70,7 @@ if (Astro.request.method === 'POST') {
 
     if (action === 'access') {
       game.open = f.get('open') === '1';
+      game.online = f.get('online') === 'on';
       game.closedNote = g('closedNote', 200);
       openId = '';
       ok = game.open ? 'اللعبة مفتوحة الآن لكل الزوار ✓' : 'اللعبة مغلقة الآن: الزوار يرون بطاقات الأمثلة فقط ✓';
@@ -214,9 +216,10 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
       <label class="cb"><input type="radio" name="open" value="0" checked={!game.open} />مغلقة: الزوار يرون بطاقات الأمثلة فقط</label>
       <label class="cb"><input type="radio" name="open" value="1" checked={game.open} />مفتوحة: أي زائر يلعب اللعبة كاملة</label>
     </fieldset>
+    <label class="cb wide"><input type="checkbox" name="online" checked={game.online} />اللعب أونلاين: يفتح أحدهم غرفة برمز، ويدخلها أصحابه كل واحد من جهازه (يعمل حين تكون اللعبة مفتوحة، ولك دائماً للتجربة)</label>
     <label class="wide">سطر يراه الزوار فوق الأمثلة<input name="closedNote" value={game.closedNote} maxlength="200" placeholder={DEFAULT_CLOSED_NOTE} /></label>
     <p class="wide muted">لاختيار الأمثلة: علّمي «مثال للزوار» على البطاقة (حتى {SAMPLES_PER_SECTION} في كل قسم). القسم الذي لا مثال فيه تظهر منه أول بطاقة. المفاجأة تظهر مع السؤال كما في اللعب.</p>
-    <div class="acts wide"><button class="abtn primary" type="submit">حفظ</button><a class="abtn" href="/game" target="_blank">فتح صفحة اللعبة</a></div>
+    <div class="acts wide"><button class="abtn primary" type="submit">حفظ</button><a class="abtn" href="/game" target="_blank">فتح صفحة اللعبة</a>{game.online && <a class="abtn" href="/game/online" target="_blank">فتح اللعب أونلاين</a>}</div>
   </form>
 
   <h2 class="sec">الأقسام (الكومات)</h2>
@@ -267,6 +270,7 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
               <div class="opts">
                 <label>عنوان صغير<input name="title" value={c.title ?? ''} maxlength={LIMITS.title} placeholder="اختياري" /></label>
                 <label>مؤقت (ثانية)<input name="secs" type="number" min="0" max="600" step="1" value={c.secs ?? ''} placeholder="بلا" /></label>
+                <label class="cb" title="مثل «ابقَ جاداً 20 ثانية»: انتهاء الوقت نجاح. بدونها ينتهي الوقت بخسارة الدور."><input type="checkbox" name="hold" checked={!!c.hold} />الهدف الصمود حتى ينتهي الوقت</label>
                 <label>ماذا تفعل؟<select name="card_action">{Object.entries(ACTIONS).map(([k, v]) => <option value={k} selected={(c.action ?? '') === k}>{v}</option>)}</select></label>
                 <label class="cb"><input type="checkbox" name="hidden" checked={!!c.hidden} />مخفية</label>
                 <label class="cb"><input type="checkbox" name="sample" checked={!!c.sample} />مثال للزوار</label>
@@ -288,6 +292,7 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
         <label class="cb wide"><input type="checkbox" name="each_line" />كل سطر بطاقة منفصلة (لإضافة عدة بطاقات مرة واحدة)</label>
         <label>عنوان صغير<input name="title" maxlength={LIMITS.title} placeholder="اختياري" /></label>
         <label>مؤقت (ثانية)<input name="secs" type="number" min="0" max="600" step="1" placeholder="بلا" /></label>
+        <label class="cb" title="مثل «ابقَ جاداً 20 ثانية»: انتهاء الوقت نجاح. بدونها ينتهي الوقت بخسارة الدور."><input type="checkbox" name="hold" />الهدف الصمود حتى ينتهي الوقت</label>
         <label class="wide">ماذا تفعل؟<select name="card_action">{Object.entries(ACTIONS).map(([k, v]) => <option value={k}>{v}</option>)}</select></label>
         <div class="acts wide"><button class="abtn primary" type="submit">إضافة إلى «{s.name}»</button></div>
       </form>

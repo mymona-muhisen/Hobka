@@ -1,0 +1,543 @@
+---
+import Base from '../../layouts/Base.astro';
+import '../../styles/game.css';
+import { loadGame, publicGame } from '../../lib/game';
+import { isAdmin } from '../../lib/auth';
+
+export const prerender = false;
+
+// Online rooms follow the game's access: open to visitors, or the admin trying it while it is closed.
+const full = await loadGame();
+const admin = !full.open && (await isAdmin(Astro.request));
+const canPlay = (full.open || admin) && full.online;
+const g = publicGame(full);
+const ready = canPlay && g.sections.some((s) => s.mode === 'pick');
+// Only the piles' names, looks and card counts reach the page. Card text comes from the room, one drawn card at a time.
+const meta = {
+  title: g.title, minPlayers: g.minPlayers, maxPlayers: g.maxPlayers, turns: g.turns, shields: g.shields, swaps: g.swaps, stars: g.stars,
+  sections: ready ? g.sections.map(({ cards, ...s }) => ({ ...s, k: cards.length })) : [],
+};
+const json = JSON.stringify(meta).replace(/</g, '\\u003c');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+---
+<Base lang="ar" title={`${g.title} أونلاين | حبكة`} description="العبوا حبكتك مع الأصحاب كل واحد من جهازه، في غرفة خاصة برمز." noindex>
+  <section class="gm">
+    <div class="container play on" id="play">
+      <header class="on-head">
+        <img src="/game/maroon.png" alt="" width="44" height="44" />
+        <div>
+          <h1>{g.title} <span>أونلاين</span></h1>
+          <p class="note">كل واحد من جهازه، والكلام على مكالمتكم المعتادة.</p>
+        </div>
+      </header>
+      {admin && (
+        <p class="box adm">اللعبة مغلقة للزوار، فهم لا يستطيعون فتح غرفة. تجرّبينها لأنك داخلة كأدمن. <a href="/admin/game">لوحة اللعبة</a></p>
+      )}
+      {!ready ? (
+        <p class="box empty">اللعب أونلاين غير متاح الآن. <a href="/game">صفحة اللعبة</a></p>
+      ) : (
+        <>
+          <div id="enter" class="setup on-enter">
+            <div class="box">
+              <h2>افتحوا غرفة</h2>
+              <p class="note">يفتحها واحد منكم، ثم يرسل رمزها لأصحابه.</p>
+              <label class="fld">اسمك<input id="cName" maxlength="16" autocomplete="off" placeholder="اسمك في اللعبة" /></label>
+              <button class="b pri start" id="create" type="button">افتح غرفة</button>
+            </div>
+            <div class="box">
+              <h2>ادخلوا غرفة</h2>
+              <p class="note">اكتبوا الرمز الذي وصلكم من صاحب الغرفة.</p>
+              <label class="fld">رمز الغرفة<input id="jCode" class="codein" maxlength="5" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7MQ2" /></label>
+              <label class="fld">اسمك<input id="jName" maxlength="16" autocomplete="off" placeholder="اسمك في اللعبة" /></label>
+              <button class="b pri start" id="join" type="button">ادخل الغرفة</button>
+            </div>
+            <p class="oerr" id="err" role="alert"></p>
+            <div class="box on-how">
+              <h2>كيف نلعب أونلاين؟</h2>
+              <ol class="rules">
+                <li>يفتح واحد منكم غرفة، ويرسل رمزها أو رابطها لأصحابه.</li>
+                <li>يدخل كل واحد من جهازه ويكتب اسمه، من {g.minPlayers} إلى {g.maxPlayers} لاعبين.</li>
+                <li>تتكلمون على مكالمتكم المعتادة، مثل واتساب أو زوم. البطاقة والمؤقت والنجوم تظهر عند الجميع في اللحظة نفسها.</li>
+              </ol>
+              <p class="note on-safe">لا محادثة ولا صوت ولا صور داخل الموقع، والأسماء فقط تظهر للاعبين. الغرفة لمن معه رمزها، وتُحذف وحدها بعد ثلاث ساعات من آخر حركة فيها.</p>
+              <p class="note"><a href="/game">تلعبون معاً حول طاولة واحدة؟ العبوا على جهاز واحد</a></p>
+            </div>
+          </div>
+
+          <div id="lobby" class="setup" hidden>
+            <div class="box">
+              <div class="code-box">
+                <p class="note">رمز الغرفة</p>
+                <div class="code" id="code" dir="ltr"></div>
+                <div class="row center">
+                  <button class="b sec" id="copy" type="button">انسخ رابط الغرفة</button>
+                  <button class="b sec" id="share" type="button" hidden>أرسل الرابط</button>
+                </div>
+                <p class="note" id="copied" aria-live="polite"></p>
+              </div>
+              <h2 class="lh">في الغرفة <span class="note" id="lcnt"></span></h2>
+              <div class="lpl" id="lpl"></div>
+              <div id="lopts"></div>
+              <button class="b pri start" id="lstart" type="button">ابدأ اللعب</button>
+              <p class="note center" id="lwait"></p>
+              <p class="oerr" id="lerr" role="alert"></p>
+              <div class="row center"><button class="b ghost" id="lleave" type="button">اخرج من الغرفة</button></div>
+            </div>
+            <div class="box">
+              {g.rules.length > 0 && <><h2>القواعد</h2><ol class="rules">{g.rules.map((r) => <li>{r}</li>)}</ol></>}
+              {g.charter.length > 0 && <><h2 class="ch">ميثاق الأمان</h2><ol class="rules charter">{g.charter.map((r) => <li>{r}</li>)}</ol></>}
+            </div>
+          </div>
+
+          <div id="game" hidden>
+            <div class="bar">
+              <div class="prog"><b id="turnLbl"></b><div class="track"><i id="trk"></i></div></div>
+              <span class="row"><span class="rc" id="rc" dir="ltr"></span><button class="b ghost fsx" id="fsx" type="button">تصغير الشاشة</button><button class="b ghost" id="stop" type="button" hidden>إنهاء اللعبة</button></span>
+            </div>
+            <div class="players" id="pls"></div>
+            <div class="who"><h2 id="whoName"></h2><p id="whoSub"></p></div>
+            <div id="choose" class="decks"></div>
+            <div id="playArea" hidden>
+              <div class="table" id="tbl"></div>
+              <div class="pick" id="pick" hidden></div>
+              <p class="tip" id="tip"></p>
+              <div class="acts" id="acts"></div>
+            </div>
+            <p class="oerr" id="gerr" role="alert"></p>
+            <p class="foot" id="pile"></p>
+          </div>
+
+          <div id="end" class="end" hidden>
+            <img src="/game/two.png" alt="شعار حبكتك" width="120" height="105" />
+            <h2>انتهت اللعبة!</h2>
+            <p id="endMsg"></p>
+            <div class="stats" id="stats"></div>
+            <p class="note" id="endWait"></p>
+            <div class="row center">
+              <button class="b pri" id="again" type="button" hidden>لعبة جديدة بنفس اللاعبين</button>
+              <button class="b ghost" id="eleave" type="button">اخرج من الغرفة</button>
+              <button class="b ghost fsx" id="fsx2" type="button">تصغير الشاشة</button>
+            </div>
+          </div>
+          <p class="net" id="net" role="status" hidden>الاتصال ضعيف، نحاول من جديد...</p>
+        </>
+      )}
+    </div>
+  </section>
+  <script type="application/json" id="room-data" set:html={json}></script>
+</Base>
+
+<script>
+  type Sec = { id: string; name: string; face: string; note: string; style: string; mode: 'pick' | 'with' | 'instead'; with?: string; k: number };
+  type Meta = { title: string; minPlayers: number; maxPlayers: number; turns: number; shields: number; swaps: number; stars: boolean; sections: Sec[] };
+  type RCard = { s: string; c: string; n: number; text: string; title?: string; secs?: number; hold?: boolean; action?: string };
+  type Hand = { main: RCard; extra: RCard[]; bonus: RCard | null; phase: 'answer' | 'bonus'; who: string | null; alt: boolean; out: null | 'lose' | 'win'; timer: null | { at: number; secs: number; hold: boolean; k: number } };
+  type Pl = { id: string; n: string; sh: number; sw: number; turns: number; stars: number; lost: number };
+  type View = {
+    status: 'lobby' | 'play' | 'end'; host: string; me: string; pl: Pl[]; sh: boolean; st: boolean;
+    rules: { turns: number; shields: number; swaps: number; stars: boolean; min: number; max: number };
+    turn: number; cur: number; played: number; stats: Record<string, number>; shieldsUsed: number; alts: number; lost: number;
+    hand: Hand | null; left: Record<string, number>;
+  };
+  type Res = { ok: boolean; error?: string; code?: string; tok?: string; ver?: number; now?: number; same?: boolean; gone?: boolean; state?: View };
+
+  const M: Meta = JSON.parse(document.getElementById('room-data')!.textContent || '{}');
+  const $ = (id: string) => document.getElementById(id)!;
+  if (document.getElementById('enter')) online();
+
+  function online() {
+    const KEY = 'hobka-room';
+    const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+    const mark = (style: string) => (style === 'maroon' ? 'pink' : 'maroon');
+    const sec = (id: string) => M.sections.find((s) => s.id === id);
+    const picks = M.sections.filter((s) => s.mode === 'pick');
+    const followers = (id: string) => M.sections.filter((s) => s.mode === 'with' && s.with === id);
+    const insteadOf = (id: string) => M.sections.filter((s) => s.mode === 'instead' && s.with === id);
+    const ERR: Record<string, string> = {
+      closed: 'اللعب أونلاين غير متاح الآن.',
+      name: 'اكتبوا اسماً أولاً.',
+      code: 'رمز الغرفة خمسة أحرف وأرقام، مثل K7MQ2.',
+      no_room: 'لا توجد غرفة بهذا الرمز، أو انتهت.',
+      not_in_room: 'لم تعد في هذه الغرفة.',
+      full: 'الغرفة ممتلئة.',
+      rate_limited: 'محاولات كثيرة من هذا الجهاز. انتظروا قليلاً ثم جرّبوا.',
+      too_few: `تحتاجون ${M.minPlayers} لاعبين على الأقل للبدء.`,
+      not_your_turn: 'هذا ليس دورك.',
+      host_only: 'هذا لصاحب الغرفة فقط.',
+      early: 'لم ينتهِ الوقت بعد.',
+    };
+    const say = (e?: string) => ERR[e ?? ''] ?? 'لم يصل الطلب. جرّبوا مرة أخرى.';
+
+    let code = '', tok = '', ver = 0, off = 0;
+    let S: View | null = null;
+    let polling: ReturnType<typeof setTimeout> | null = null;
+    let busy = false;
+    let help = -1;          // the turn number the host chose to play for a player whose device dropped
+    let shownKey = '';      // cards on the table now (so they animate only when they change)
+    let rung = '';          // the hand whose bell already rang on this device
+    let fsOff = false;      // the player closed full screen: don't open it again by itself
+
+    // ── server calls
+    async function call(body: Record<string, unknown>): Promise<Res> {
+      const t0 = Date.now();
+      try {
+        const r = await fetch('/api/room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        const j: Res = await r.json();
+        if (typeof j.now === 'number') off = j.now - (t0 + Date.now()) / 2;
+        $('net').hidden = true;
+        return j;
+      } catch {
+        $('net').hidden = false;
+        return { ok: false, error: 'net' };
+      }
+    }
+    const now = () => Date.now() + off;
+    function take(j: Res) {
+      if (!j.ok || !j.state || typeof j.ver !== 'number' || j.ver < ver) return;
+      ver = j.ver; S = j.state; render();
+    }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify({ code, tok })); } catch { /* private mode */ } }
+    function forget() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+    function out(msg = '') {
+      if (polling) clearTimeout(polling);
+      polling = null; code = ''; tok = ''; ver = 0; S = null; shownKey = '';
+      forget(); exitFS(); show('enter');
+      $('err').textContent = msg;
+      history.replaceState(null, '', location.pathname);
+    }
+    function poll(delay = 0) {
+      if (polling) clearTimeout(polling);
+      polling = setTimeout(async () => {
+        polling = null;
+        if (!code) return;
+        const j = await call({ a: 'state', code, tok, v: ver });
+        if (!code) return;
+        if (!j.ok && (j.error === 'no_room' || j.error === 'not_in_room')) { out(say(j.error)); return; }
+        if (j.ok && !j.same) take(j);
+        poll(document.hidden ? 5000 : 1500);
+      }, delay);
+    }
+    document.addEventListener('visibilitychange', () => { if (code && !document.hidden) poll(0); });
+
+    async function send(a: string, extra: Record<string, unknown> = {}, errEl = 'gerr') {
+      if (busy && a !== 'timeout') return;
+      busy = a !== 'timeout';
+      const j = await call({ a, code, tok, ...extra });
+      busy = false;
+      if (j.ok && j.gone) { out(); return; }
+      if (!j.ok) {
+        if (j.error === 'no_room' || j.error === 'not_in_room') { out(say(j.error)); return; }
+        if (a !== 'timeout') $(errEl).textContent = say(j.error);
+        poll(0); return;
+      }
+      $(errEl).textContent = '';
+      take(j); poll(1500);
+    }
+
+    // ── enter: open a room or join one
+    const cleanCode = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').split('').filter((c) => ALPHA.includes(c)).join('').slice(0, 5);
+    const codeIn = $('jCode') as HTMLInputElement;
+    codeIn.addEventListener('input', () => { const v = cleanCode(codeIn.value); if (v !== codeIn.value) codeIn.value = v; });
+    async function enter(a: 'create' | 'join') {
+      audio();
+      const name = (($(a === 'create' ? 'cName' : 'jName')) as HTMLInputElement).value.trim();
+      const c = cleanCode(codeIn.value);
+      if (!name) { $('err').textContent = say('name'); return; }
+      if (a === 'join' && c.length !== 5) { $('err').textContent = say('code'); return; }
+      const btn = $(a) as HTMLButtonElement;
+      btn.disabled = true;
+      const j = await call(a === 'create' ? { a, name } : { a, name, code: c });
+      btn.disabled = false;
+      if (!j.ok || !j.code || !j.tok) { $('err').textContent = say(j.error); return; }
+      $('err').textContent = '';
+      code = j.code; tok = j.tok; ver = 0; save();
+      history.replaceState(null, '', location.pathname + '?r=' + code);
+      take(j); poll(1500);
+    }
+    $('create').onclick = () => enter('create');
+    $('join').onclick = () => enter('join');
+    for (const [inp, a] of [['cName', 'create'], ['jName', 'join'], ['jCode', 'join']] as const)
+      $(inp).addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') enter(a); });
+
+    // ── screens
+    function show(id: string) {
+      for (const s of ['enter', 'lobby', 'game', 'end']) $(s).hidden = s !== id;
+      const fs = (id === 'game' || id === 'end') && !fsOff;
+      document.body.classList.toggle('gm-fs', fs);
+    }
+    const isHost = () => !!S && S.host === S.me;
+    const nm = (id: string | null) => S?.pl.find((p) => p.id === id)?.n ?? '';
+
+    function render() {
+      if (!S) return;
+      if (S.status === 'lobby') { show('lobby'); lobby(); }
+      else if (S.status === 'play') { if ($('game').hidden) { shownKey = ''; show('game'); } game(); }
+      else { show('end'); end(); }
+    }
+
+    function lobby() {
+      const s = S!, host = isHost();
+      $('code').textContent = code;
+      $('lcnt').textContent = `(${s.pl.length} من ${s.rules.max})`;
+      $('lpl').innerHTML = s.pl.map((p) => `<div class="lp ${p.id === s.me ? 'me' : ''}"><span class="nm">${esc(p.n)}</span>${p.id === s.host ? '<span class="tag">صاحب الغرفة</span>' : ''}${p.id === s.me ? '<span class="tag you">أنت</span>' : ''}${host && p.id !== s.me ? `<button type="button" class="rm" data-kick="${esc(p.id)}" aria-label="أخرج ${esc(p.n)} من الغرفة">×</button>` : ''}</div>`).join('');
+      const opts: string[] = [];
+      if (s.rules.shields > 0) opts.push(`<label class="tg"><input type="checkbox" data-o="sh" ${s.sh ? 'checked' : ''} ${host ? '' : 'disabled'}><span><b>الدروع</b>${s.rules.shields} لكل لاعب، يتخطى بها أي بطاقة لا يريدها</span></label>`);
+      if (s.rules.stars) opts.push(`<label class="tg"><input type="checkbox" data-o="st" ${s.st ? 'checked' : ''} ${host ? '' : 'disabled'}><span><b>النجوم</b>${M.sections.some((x) => x.mode === 'instead') ? 'الإجابة نجمة والتحدي نجمتان، ونجم الجلسة في النهاية' : 'نجمة لكل بطاقة، ونجم الجلسة في النهاية'}</span></label>`);
+      $('lopts').innerHTML = opts.length ? `<fieldset class="opts"><legend>${host ? 'اختر طريقة اللعب' : 'طريقة اللعب (يختارها صاحب الغرفة)'}</legend>${opts.join('')}</fieldset>` : '';
+      const few = s.pl.length < s.rules.min;
+      ($('lstart') as HTMLButtonElement).hidden = !host;
+      ($('lstart') as HTMLButtonElement).disabled = few;
+      $('lwait').textContent = few ? `بانتظار أصحابكم: تحتاجون ${s.rules.min} لاعبين على الأقل.` : host ? 'حين يدخل الجميع، ابدأ اللعب.' : `بانتظار ${nm(s.host)} ليبدأ اللعب.`;
+      if ('share' in navigator) $('share').hidden = false;
+    }
+    $('lpl').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-kick]');
+      if (!b || !S) return;
+      if (confirm(`تُخرج ${nm(b.dataset.kick!)} من الغرفة؟`)) send('kick', { p: b.dataset.kick }, 'lerr');
+    });
+    $('lopts').addEventListener('change', (e) => {
+      const i = e.target as HTMLInputElement;
+      if (i.dataset.o) send('opts', { [i.dataset.o]: i.checked }, 'lerr');
+    });
+    $('lstart').onclick = () => { audio(); fsOff = false; enterFS(); send('start', {}, 'lerr'); };
+    const leave = () => { if (confirm('تخرج من الغرفة؟')) send('leave', {}, S?.status === 'lobby' ? 'lerr' : 'gerr'); };
+    $('lleave').onclick = leave;
+    $('eleave').onclick = leave;
+    const link = () => `${location.origin}${location.pathname}?r=${code}`;
+    $('copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(link()); $('copied').textContent = 'نُسخ الرابط. أرسلوه لأصحابكم.'; }
+      catch { $('copied').textContent = link(); }
+    };
+    $('share').onclick = () => { navigator.share?.({ title: M.title, text: `تعالوا نلعب «${M.title}». رمز الغرفة: ${code}`, url: link() }).catch(() => {}); };
+
+    // ── play
+    const cardHTML = (d: RCard, face?: string, cls = '') => {
+      const s = sec(d.s);
+      const style = s?.style ?? 'cream';
+      return `<div class="gcard ${esc(style)} ${cls}"><div class="f"><div class="kind">${esc(face ?? s?.face ?? '')}</div>${d.title ? `<div class="fam">${esc(d.title)}</div>` : ''}<div class="txt">${esc(d.text)}</div><img class="wm" src="/game/${mark(style)}.png" alt=""><span class="no">${d.n}</span></div><div class="bk" role="img" aria-label="ظهر البطاقة: شعار حبكتك"></div></div>`;
+    };
+    const handKey = (h: Hand | null) => (h ? [h.main, ...h.extra, ...(h.bonus ? [h.bonus] : [])].map((d) => d.s + ':' + d.c).join('|') + (h.alt ? '!' : '') : '');
+    const left = (s: Sec) => S!.left[s.id] || s.k;
+    const remaining = (h: Hand) => (h.timer ? Math.max(0, Math.ceil((h.timer.at + h.timer.secs * 1000 - now()) / 1000)) : 0);
+
+    function players() {
+      const s = S!;
+      $('pls').innerHTML = s.pl.map((p, i) => `<div class="pl ${i === s.cur ? 'on' : ''} ${p.id === s.me ? 'me' : ''}">${esc(p.n)}${p.id === s.me ? '<small>(أنت)</small>' : ''}${s.st ? `<span class="stc" aria-label="${p.stars} نجوم">★ ${p.stars}</span>` : ''}${s.sh ? `<span class="sh" aria-label="${p.sh} دروع">${`<img src="/game/${i === s.cur ? 'pink' : 'maroon'}.png" alt="">`.repeat(p.sh)}</span>` : ''}${s.rules.swaps && p.sw >= s.rules.swaps ? '<span class="sw">بدّل</span>' : ''}</div>`).join('');
+    }
+
+    function game() {
+      const s = S!, h = s.hand, cur = s.pl[s.cur];
+      if (!cur) return;
+      const mine = cur.id === s.me;
+      const ctl = mine || (isHost() && help === s.turn);
+      $('turnLbl').textContent = `الدور ${s.turn} من ${s.rules.turns}`;
+      ($('trk') as HTMLElement).style.width = ((s.turn - 1) / s.rules.turns) * 100 + '%';
+      $('rc').textContent = code;
+      $('stop').hidden = !isHost();
+      players();
+      $('whoName').textContent = mine ? `دورك يا ${cur.n}!` : 'دور ' + cur.n;
+      $('pile').textContent = `البطاقات التي لُعبت: ${s.played}. البطاقات لا تتكرر حتى تنتهي كومتها.`;
+      const helpBtn = isHost() && !mine && !ctl ? `<button type="button" class="b ghost" data-a="help">العب عن ${esc(cur.n)} إن انقطع جهازه</button>` : '';
+
+      if (!h) {
+        shownKey = '';
+        $('whoSub').textContent = ctl ? (picks.length > 1 ? 'اختر كومة' : 'اسحب بطاقة') : `ينتظر الجميع ${cur.n} ليختار${picks.length > 1 ? ' كومة' : ''}.`;
+        $('choose').innerHTML = picks.map((x) => {
+          const f = followers(x.id);
+          const sub = x.note || (f.length ? 'ومعه ' + f.map((y) => y.face).join(' و') : '');
+          return `<button type="button" class="deck ${esc(x.style)}" data-p="${esc(x.id)}" ${ctl ? '' : 'disabled'}><span class="cnt">${left(x)} بطاقة</span><img src="/game/${mark(x.style)}.png" alt=""><span class="disp">${esc(x.face)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+        }).join('');
+        $('choose').hidden = false; $('playArea').hidden = false;
+        $('tbl').innerHTML = ''; $('pick').hidden = true; $('tip').textContent = ''; $('tip').classList.remove('out');
+        $('acts').innerHTML = helpBtn;
+        return;
+      }
+
+      $('choose').hidden = true; $('playArea').hidden = false;
+      const hand = [h.main, ...h.extra];
+      const has = (a: string) => hand.find((d) => d.action === a);
+      const key = handKey(h);
+      if (key !== shownKey) {
+        shownKey = key;
+        let cards = hand.map((d, i) => cardHTML(d, undefined, i > 0 && d.action === 'shield' && s.sh ? 'glow' : '')).join('');
+        if (h.bonus) cards += cardHTML(h.bonus, (sec(h.bonus.s)?.face ?? '') + ' للجميع', 'x');
+        $('tbl').innerHTML = cards;
+      }
+      if (h.out && rung !== key) { rung = key; bell(); }
+
+      let tip = '', acts = '', pick = '';
+      const gain = s.st ? (h.alt ? ' (+2 ★)' : ' (+1 ★)') : '';
+      const running = !!h.timer && !h.out;
+      if (h.out) {
+        $('whoSub').textContent = h.out === 'lose' ? 'انتهى الوقت!' : `انتهى الوقت، و${mine ? 'صمدت' : 'صمد ' + cur.n} حتى النهاية!`;
+        tip = h.out === 'lose' ? `خسر ${cur.n} هذا الدور${s.st ? '، بلا نجوم' : ''}.` : `أحسنت يا ${cur.n}!`;
+        if (ctl) acts = h.out === 'lose' ? `<button type="button" class="b pri" data-a="lost">الدور التالي</button>` : `<button type="button" class="b pri" data-a="done">الدور التالي${gain}</button>`;
+      } else if (h.phase === 'bonus') {
+        $('whoSub').textContent = 'بطاقة إضافية: يجيب عنها كل اللاعبين بالترتيب';
+        if (ctl) acts = `<button type="button" class="b pri" data-a="done">أجاب الجميع</button>`;
+      } else {
+        const alts = h.alt ? [] : insteadOf(h.main.s);
+        $('whoSub').textContent = !ctl
+          ? (h.alt ? `${cur.n} ينفّذ التحدي: شاهدوا وشجّعوا` : `${cur.n} يقرأ البطاقة بصوت عالٍ ويجيب`)
+          : h.alt ? 'نفّذ التحدي، والباقون يشاهدون ويشجّعون'
+          : alts.length ? (h.extra.length ? 'اقرأ البطاقتين بصوت عالٍ: أجب، أو نفّذ تحدياً بدلاً منها' : 'اقرأ البطاقة بصوت عالٍ: أجب، أو نفّذ تحدياً بدلاً منها')
+          : h.extra.length ? 'اقرأ البطاقات بصوت عالٍ، ثم أجب' : 'اقرأ البطاقة بصوت عالٍ، ثم العبوا';
+        const who = has('friend') || has('pass');
+        if (who && s.pl.length > 1) {
+          const others = s.pl.filter((p) => p.id !== cur.id);
+          const q = who.action === 'friend' ? 'من يجيب عنك؟' : 'من يجيب بعدك؟';
+          pick = ctl
+            ? `<b>${q}</b><div class="row center">${others.map((p) => `<button type="button" class="${h.who === p.id ? 'on' : ''}" data-f="${esc(p.id)}">${esc(p.n)}</button>`).join('')}</div>`
+            : h.who ? `<b>${who.action === 'friend' ? 'يجيب عنه' : 'يجيب بعده'}: ${esc(nm(h.who))}</b>` : '';
+        }
+        if (has('all')) tip = ctl ? 'كل لاعب يجيب، بدءاً منك.' : `كل لاعب يجيب، بدءاً من ${cur.n}.`;
+        if (has('shield') && s.sh) tip = `${ctl ? 'ستأخذ' : cur.n + ' يأخذ'} درعاً إضافياً بعد دوره.`;
+        if (ctl) {
+          const extra = has('extra');
+          acts = extra
+            ? `<button type="button" class="b pri" data-a="bonus">أجبت، اسحب بطاقة للجميع${gain}</button>`
+            : `<button type="button" class="b pri" data-a="done">${h.alt ? 'نفّذت التحدي' : alts.length ? 'أجبت' : 'انتهى دوري'}${gain}</button>`;
+          if (!running) for (const x of alts) acts += `<button type="button" class="b alt" data-a="alt" data-s="${esc(x.id)}">بدلاً منها: ${esc(x.face)}${s.st ? ' (+2 ★)' : ''}</button>`;
+        }
+        hand.forEach((c, k) => {
+          if (!c.secs) return;
+          if (running && h.timer!.k === k) acts += `<button type="button" class="b sec" disabled data-cd>${remaining(h)}...</button>`;
+          else if (ctl && !running) acts += `<button type="button" class="b sec" data-a="timer" data-k="${k}">ابدأ المؤقت (${c.secs} ثانية)</button>`;
+        });
+        if (ctl && running && h.timer!.hold) acts += `<button type="button" class="b ghost" data-a="lost">لم أصمد: خسرت الدور</button>`;
+        if (ctl && !running && h.extra.length && s.rules.swaps > 0) {
+          const used = cur.sw >= s.rules.swaps;
+          acts += `<button type="button" class="b sec" data-a="swap" ${used ? 'disabled' : ''}>${used ? 'استخدمت التبديل' : 'بدّل ' + esc(h.extra.map((d) => sec(d.s)?.face ?? '').join(' و'))}</button>`;
+        }
+        if (ctl && s.sh && !running) acts += `<button type="button" class="b ghost sk" data-a="skip" ${cur.sh < 1 ? 'disabled' : ''}><img src="/game/maroon.png" alt="">${cur.sh < 1 ? 'لا دروع باقية' : 'تخطَّ بالدرع'}</button>`;
+      }
+      acts += helpBtn;
+      $('pick').hidden = !pick; $('pick').innerHTML = pick;
+      $('tip').textContent = tip;
+      $('tip').classList.toggle('out', h.out === 'lose');
+      $('acts').innerHTML = acts;
+    }
+
+    $('choose').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-p]');
+      if (b && !b.disabled) send('pick', { sec: b.dataset.p });
+    });
+    $('pick').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-f]');
+      if (b) send('who', { p: b.dataset.f });
+    });
+    $('acts').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!b || b.disabled || !S) return;
+      const a = b.dataset.a;
+      if (a === 'help') { help = S.turn; game(); return; }
+      if (a === 'timer') { audio(); send('timer', { k: +b.dataset.k! }); return; }
+      if (a === 'alt') { send('alt', { sec: b.dataset.s }); return; }
+      if (a === 'done' || a === 'skip' || a === 'lost' || a === 'swap' || a === 'bonus') send(a);
+    });
+    $('stop').onclick = () => { if (confirm('تنهي اللعبة للجميع؟')) send('end'); };
+
+    // timer: every device counts down from the server's start time and rings the bell together
+    let sentTimeout = '', sentAt = 0;
+    setInterval(() => {
+      const h = S?.hand;
+      if (!S || S.status !== 'play' || !h || !h.timer || h.out) return;
+      const r = remaining(h);
+      document.querySelectorAll<HTMLElement>('#acts [data-cd]').forEach((el) => { el.textContent = r + '...'; });
+      const key = handKey(h);
+      if (r > 0) return;
+      // asked already: ask again only if the room still shows the timer a few seconds later (a lost request, or a clock a little ahead)
+      if (sentTimeout === key && Date.now() - sentAt < 3000) return;
+      sentTimeout = key; sentAt = Date.now();
+      if (rung !== key) { rung = key; bell(); }
+      // the player's device (or the host's) reports it at once; the others a little later in case that device dropped
+      const first = S.pl[S.cur]?.id === S.me || isHost();
+      setTimeout(() => { if (S?.hand && handKey(S.hand) === key && !S.hand.out) send('timeout'); }, first ? 0 : 1800);
+    }, 250);
+
+    function end() {
+      const s = S!;
+      const turns = s.pl.reduce((a, p) => a + p.turns, 0);
+      const played = `لعبتم ${turns} ${turns >= 3 && turns <= 10 ? 'أدوار' : 'دوراً'} معاً.`;
+      const top = s.st ? Math.max(0, ...s.pl.map((p) => p.stars)) : 0;
+      const stars = s.pl.filter((p) => top > 0 && p.stars === top);
+      $('endMsg').textContent = !s.st ? `${played} لا فائز ولا خاسر، فقط ذكريات جديدة مع الأصحاب.`
+        : !stars.length ? `${played} لم يجمع أحد نجوماً هذه المرة، فجرّبوا جولة أخرى!`
+        : stars.length === 1 ? `${played} نجم الجلسة: ${stars[0].n} (★ ${top}) ✨`
+        : `${played} نجوم الجلسة: ${stars.map((p) => p.n).join(' و')} (★ ${top} لكل واحد) ✨`;
+      const rows: [number | string, string][] = s.st ? [...s.pl].sort((a, b) => b.stars - a.stars).map((p) => [`★ ${p.stars}`, p.n]) : [];
+      rows.push(...M.sections.filter((x) => s.stats[x.id]).map((x) => [s.stats[x.id], x.name] as [number, string]));
+      if (s.sh) rows.push([s.shieldsUsed, 'دروع استُخدمت']);
+      if (s.lost) rows.push([s.lost, s.lost === 1 ? 'دور خسره صاحبه' : 'أدوار خسرها أصحابها']);
+      $('stats').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${esc(l)}</span></div>`).join('');
+      ($('again') as HTMLButtonElement).hidden = !isHost();
+      $('endWait').textContent = isHost() ? '' : `بانتظار ${nm(s.host)} إن أراد لعبة جديدة.`;
+    }
+    $('again').onclick = () => { audio(); send('start'); };
+
+    // ── bell: two soft dings made in the browser. Audio is prepared on a press, as browsers allow sound only after one.
+    let ac: AudioContext | null = null;
+    function audio() {
+      try {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!ac && AC) ac = new AC();
+        if (ac && ac.state === 'suspended') void ac.resume();
+      } catch { ac = null; }
+      return ac;
+    }
+    document.addEventListener('pointerdown', () => { if (code) audio(); }, { passive: true });
+    function bell() {
+      navigator.vibrate?.([180, 90, 180]);
+      const c = audio();
+      if (!c) return;
+      const t = c.currentTime, o2 = c.createGain();
+      o2.gain.value = 0.3; o2.connect(c.destination);
+      for (const at of [0, 0.4]) for (const [f, v, d] of [[880, 1, 1.6], [1320, 0.3, 1.1], [1760, 0.4, 0.9], [2640, 0.15, 0.5]]) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + at);
+        g.gain.exponentialRampToValueAtTime(v, t + at + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + at + d);
+        o.connect(g); g.connect(o2); o.start(t + at); o.stop(t + at + d + 0.05);
+      }
+    }
+
+    // ── full screen while playing (as on /game)
+    const area = document.querySelector<HTMLElement>('.gm .play')!;
+    type FsDoc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+    type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+    const fsDoc = document as FsDoc;
+    const fsOn = () => !!(fsDoc.fullscreenElement || fsDoc.webkitFullscreenElement);
+    function enterFS() {
+      const el = document.documentElement as FsEl;
+      const rq = el.requestFullscreen ? () => el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen ? () => el.webkitRequestFullscreen!() : null;
+      if (rq && !fsOn()) { try { const r: unknown = rq(); if (r instanceof Promise) r.catch(() => {}); } catch { /* not allowed */ } }
+      area.scrollTop = 0;
+    }
+    function exitFS() {
+      document.body.classList.remove('gm-fs');
+      if (fsOn()) { try { const r: unknown = fsDoc.exitFullscreen ? fsDoc.exitFullscreen() : fsDoc.webkitExitFullscreen?.(); if (r instanceof Promise) r.catch(() => {}); } catch { /* ignore */ } }
+    }
+    const shrink = () => { fsOff = true; exitFS(); area.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }); };
+    $('fsx').onclick = shrink;
+    $('fsx2').onclick = shrink;
+
+    // ── start: back to a room this device is in, or a code from a shared link
+    const want = cleanCode(new URLSearchParams(location.search).get('r') ?? '');
+    let saved: { code?: string; tok?: string } = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* ignore */ }
+    if (saved.code && saved.tok && (!want || want === saved.code)) {
+      code = saved.code; tok = saved.tok;
+      call({ a: 'state', code, tok }).then((j) => {
+        if (!j.ok) { out(j.error === 'net' || want ? say(j.error) : ''); if (want) codeIn.value = want; return; }
+        history.replaceState(null, '', location.pathname + '?r=' + code);
+        take(j); poll(1500);
+      });
+    } else if (want) {
+      codeIn.value = want;
+      ($('jName') as HTMLInputElement).focus();
+    }
+  }
+</script>

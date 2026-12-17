@@ -2,7 +2,7 @@
 import Admin from '../../layouts/Admin.astro';
 import { sameOrigin } from '../../lib/auth';
 import {
-  loadGame, saveGame, sanitizeGame, defaultGame, newSectionId, newCardId,
+  loadGame, saveGame, sanitizeGame, defaultGame, refreshDeck, DECK_VERSION, newSectionId, newCardId,
   STYLES, ACTIONS, LIMITS, SAMPLES_PER_SECTION, DEFAULT_CLOSED_NOTE, sampleGame, type Game, type GameSection, type GameCard, type CardAction, type GameStyle,
 } from '../../lib/game';
 
@@ -45,13 +45,16 @@ if (Astro.request.method === 'POST') {
       s.face = g('face', LIMITS.name) || name;
       s.note = g('note', LIMITS.note);
       s.style = (g('style', 10) in STYLES ? g('style', 10) : 'cream') as GameStyle;
-      const w = g('with', 30);
+      // "" = the player picks it; "i:<id>" = drawn instead of <id>; "<id>" or "w:<id>" = drawn with <id>
+      const raw = g('with', 34);
+      const instead = raw.startsWith('i:');
+      const w = raw.replace(/^[iw]:/, '');
       if (w) {
         const target = game.sections.find((x) => x.id === w);
-        if (!target || target.id === s.id) throw new Error('اختاري قسماً آخر تُسحب معه البطاقة.');
-        if (target.mode !== 'pick') throw new Error(`«${target.name}» نفسه يُسحب مع قسم آخر، اختاري قسماً يختاره اللاعب.`);
-        if (game.sections.some((x) => x.mode === 'with' && x.with === s.id)) throw new Error(`قسم آخر يُسحب مع «${s.name}»، فلا يمكن أن يُسحب هو مع قسم آخر.`);
-        s.mode = 'with'; s.with = w;
+        if (!target || target.id === s.id) throw new Error('اختاري قسماً آخر ترتبط به البطاقة.');
+        if (target.mode !== 'pick') throw new Error(`«${target.name}» نفسه مرتبط بقسم آخر، اختاري قسماً يختاره اللاعب.`);
+        if (game.sections.some((x) => x.mode !== 'pick' && x.with === s.id)) throw new Error(`قسم آخر مرتبط بـ«${s.name}»، فلا يمكن أن يرتبط هو بقسم آخر.`);
+        s.mode = instead ? 'instead' : 'with'; s.with = w;
       } else { s.mode = 'pick'; delete s.with; }
       s.hidden = f.get('hidden') === 'on' || undefined;
     };
@@ -77,6 +80,7 @@ if (Astro.request.method === 'POST') {
       game.turns = int('turns', 1, 200, 'عدد الأدوار');
       game.shields = int('shields', 0, 10, 'الدروع لكل لاعب');
       game.swaps = int('swaps', 0, 10, 'مرات التبديل');
+      game.stars = f.get('stars') === 'on';
       const ln = (k: string) => g(k, 5000).split('\n').map((x) => x.trim()).filter(Boolean).slice(0, LIMITS.lines);
       game.rules = ln('rules');
       game.charter = ln('charter');
@@ -96,7 +100,7 @@ if (Astro.request.method === 'POST') {
       openId = '';
     } else if (action === 'delete_section') {
       const s = sec();
-      const followers = game.sections.filter((x) => x.mode === 'with' && x.with === s.id);
+      const followers = game.sections.filter((x) => x.mode !== 'pick' && x.with === s.id);
       for (const x of followers) { x.mode = 'pick'; delete x.with; }
       game.sections = game.sections.filter((x) => x.id !== s.id);
       openId = '';
@@ -138,7 +142,15 @@ if (Astro.request.method === 'POST') {
       return Astro.redirect('/admin/game?ok=' + encodeURIComponent(`استُرجعت النسخة: ${imported.sections.length} أقسام.`), 303);
     } else if (action === 'reset') {
       await saveGame(defaultGame());
-      return Astro.redirect('/admin/game?ok=' + encodeURIComponent('رجعت اللعبة لمحتوى النموذج الأول.'), 303);
+      return Astro.redirect('/admin/game?ok=' + encodeURIComponent('رجعت اللعبة للبطاقات الافتراضية، وهي مغلقة للزوار الآن.'), 303);
+    } else if (action === 'refresh_deck') {
+      const saved = await saveGame(refreshDeck(game));
+      const n = saved.sections.reduce((a, x) => a + x.cards.length, 0);
+      return Astro.redirect('/admin/game?ok=' + encodeURIComponent(`حُمّلت البطاقات الجديدة: ${n} بطاقة. بقي فتح اللعبة للزوار كما كان.`), 303);
+    } else if (action === 'keep_deck') {
+      game.version = DECK_VERSION;
+      ok = 'بقيت بطاقاتك كما هي. تجدين البطاقات الجديدة دائماً في «إرجاع البطاقات الافتراضية».';
+      openId = '';
     } else throw new Error('إجراء غير معروف');
 
     await saveGame(game);
@@ -150,6 +162,10 @@ if (Astro.request.method === 'POST') {
 }
 
 const game = await loadGame();
+const oldDeck = !!game.updatedAt && game.version < DECK_VERSION;
+const fresh = defaultGame();
+const freshCount = (id: string) => fresh.sections.find((x) => x.id === id)?.cards.length ?? 0;
+const linkLabel = (s: GameSection) => s.mode === 'with' ? `تُسحب مع «${nameOf(s.with)}»` : s.mode === 'instead' ? `بدلاً من «${nameOf(s.with)}»` : 'يختارها اللاعب';
 const picks = game.sections.filter((s) => s.mode === 'pick');
 const nameOf = (id?: string) => game.sections.find((s) => s.id === id)?.name ?? '';
 const shown = (s: GameSection) => s.cards.filter((c) => !c.hidden).length;
@@ -163,8 +179,27 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
   {error && <p class="flash bad" role="alert">{error}</p>}
   <p class="muted">
     كل تعديل هنا يظهر فوراً في <a href="/game" target="_blank">صفحة اللعبة</a>.
-    {when ? ` آخر حفظ: ${when}.` : ' ما زالت اللعبة على محتوى النموذج الأول، وأول حفظ ينقلها إلى قاعدة البيانات.'}
+    {when ? ` آخر حفظ: ${when}.` : ' ما زالت اللعبة على البطاقات الافتراضية، وأول حفظ ينقلها إلى قاعدة البيانات.'}
   </p>
+
+  {oldDeck && (
+    <div class="apanel newdeck">
+      <h2>بطاقات جديدة جاهزة: «جاوب أو نفّذ تحدياً»</h2>
+      <p>يسحب اللاعب سؤالاً ومعه مفاجأة، فيجيب أو يسحب تحدياً فردياً بدلاً منها. فيها {freshCount('questions')} سؤالاً، و{freshCount('surprises')} مفاجأة، و{freshCount('challenges')} تحدياً، مع قواعد وميثاق جديدين، ونجوم ودروع يشغّلها اللاعبون أو يوقفونها.</p>
+      <p class="muted">التحميل يستبدل كل الأقسام والبطاقات والقواعد الحالية، ويُبقي اسم اللعبة وفتحها للزوار وعدد اللاعبين. نزّلي نسخة احتياطية أولاً لترجعي إليها متى أردتِ.</p>
+      <div class="acts">
+        <a class="abtn" href="/admin/game.json" download>تنزيل نسخة احتياطية</a>
+        <form method="post" onsubmit="return confirm('استبدال كل الأقسام والبطاقات والقواعد الحالية بالبطاقات الجديدة؟')">
+          <input type="hidden" name="action" value="refresh_deck" />
+          <button class="abtn primary" type="submit">تحميل البطاقات الجديدة</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="keep_deck" />
+          <button class="abtn" type="submit">إبقاء بطاقاتي الحالية</button>
+        </form>
+      </div>
+    </div>
+  )}
 
   <h2 class="sec">من يلعب؟</h2>
   <form method="post" class="apanel pform access">
@@ -185,14 +220,14 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
   </form>
 
   <h2 class="sec">الأقسام (الكومات)</h2>
-  <p class="muted">القسم الذي «يختاره اللاعب» يظهر كومةً في دوره، مثل الأسئلة والتحديات. القسم الذي «يُسحب مع» قسم آخر يأتي تلقائياً فوق بطاقته، مثل المفاجآت مع الأسئلة. القسم المخفي أو الفارغ لا يظهر في اللعبة.</p>
+  <p class="muted">القسم الذي «يختاره اللاعب» يظهر كومةً في دوره، مثل الأسئلة. القسم الذي «يُسحب مع» قسم آخر يأتي تلقائياً فوق بطاقته، مثل المفاجآت مع الأسئلة. والقسم الذي يُسحب «بدلاً من» قسم آخر يظهر زراً لمن لا يريد الإجابة، مثل التحديات بدلاً من الأسئلة. القسم المخفي أو الفارغ لا يظهر في اللعبة.</p>
 
   {game.sections.map((s, si) => (
     <details class="apanel prod" id={s.id} open={openId === s.id}>
       <summary>
         <span class={`chip ${s.style}`} aria-hidden="true"></span>
         <strong>{s.name}</strong>
-        <span class="muted">{s.cards.length} بطاقة{shown(s) !== s.cards.length && ` (${shown(s)} ظاهرة)`} · {s.mode === 'with' ? `تُسحب مع «${nameOf(s.with)}»` : 'يختارها اللاعب'}</span>
+        <span class="muted">{s.cards.length} بطاقة{shown(s) !== s.cards.length && ` (${shown(s)} ظاهرة)`} · {linkLabel(s)}</span>
         {marked(s) > 0 && <span class="st st-approved">{marked(s)} مثال</span>}
         {s.hidden && <span class="st st-cancelled">مخفي</span>}
         {!s.hidden && shown(s) === 0 && <span class="st st-new">فارغ، لا يظهر</span>}
@@ -207,7 +242,8 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
         <label>كيف تُسحب؟
           <select name="with">
             <option value="" selected={s.mode === 'pick'}>يختارها اللاعب في دوره</option>
-            {picks.filter((p) => p.id !== s.id).map((p) => <option value={p.id} selected={s.mode === 'with' && s.with === p.id}>تُسحب مع «{p.name}»</option>)}
+            {picks.filter((p) => p.id !== s.id).map((p) => <option value={`w:${p.id}`} selected={s.mode === 'with' && s.with === p.id}>تُسحب مع «{p.name}»</option>)}
+            {picks.filter((p) => p.id !== s.id).map((p) => <option value={`i:${p.id}`} selected={s.mode === 'instead' && s.with === p.id}>بدلاً من «{p.name}» لمن لا يريد الإجابة</option>)}
           </select>
         </label>
         <label class="cb wide"><input type="checkbox" name="hidden" checked={!!s.hidden} />إخفاء القسم من اللعبة (تبقى بطاقاته محفوظة)</label>
@@ -269,7 +305,8 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
       <label>كيف تُسحب؟
         <select name="with">
           <option value="">يختارها اللاعب في دوره</option>
-          {picks.map((p) => <option value={p.id}>تُسحب مع «{p.name}»</option>)}
+          {picks.map((p) => <option value={`w:${p.id}`}>تُسحب مع «{p.name}»</option>)}
+          {picks.map((p) => <option value={`i:${p.id}`}>بدلاً من «{p.name}» لمن لا يريد الإجابة</option>)}
         </select>
       </label>
       <div class="acts wide"><button class="abtn primary" type="submit">إضافة القسم</button></div>
@@ -284,8 +321,10 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
     <label>أقل عدد لاعبين<input name="minPlayers" type="number" min="1" max="12" value={game.minPlayers} /></label>
     <label>أكبر عدد لاعبين<input name="maxPlayers" type="number" min="1" max="12" value={game.maxPlayers} /></label>
     <label>عدد الأدوار في اللعبة<input name="turns" type="number" min="1" max="200" value={game.turns} /></label>
-    <label>الدروع لكل لاعب<input name="shields" type="number" min="0" max="10" value={game.shields} /></label>
+    <label>الدروع لكل لاعب (0 = بلا دروع)<input name="shields" type="number" min="0" max="10" value={game.shields} /></label>
     <label>مرات تبديل البطاقة المسحوبة معها (لكل لاعب)<input name="swaps" type="number" min="0" max="10" value={game.swaps} /></label>
+    <label class="cb wide"><input type="checkbox" name="stars" checked={game.stars} />النجوم: الإجابة نجمة والتحدي نجمتان، ونجم الجلسة في النهاية</label>
+    <p class="wide muted">الدروع والنجوم يختار اللاعبون تشغيلها أو إيقافها قبل بدء اللعب.</p>
     <label class="wide">القواعد (كل سطر قاعدة)<textarea name="rules" rows="6">{game.rules.join('\n')}</textarea></label>
     <label class="wide">ميثاق الأمان (كل سطر بند)<textarea name="charter" rows="5">{game.charter.join('\n')}</textarea></label>
     <div class="acts wide"><button class="abtn primary" type="submit">حفظ القواعد</button></div>
@@ -303,13 +342,17 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
       <input type="file" name="file" accept="application/json,.json" required aria-label="ملف النسخة الاحتياطية" />
       <button class="abtn" type="submit">استرجاع من ملف</button>
     </form>
-    <form method="post" class="acts" onsubmit="return confirm('إرجاع اللعبة لمحتوى النموذج الأول؟ تُحذف كل الأقسام والبطاقات التي أضفتها أو عدّلتها.')">
+    <form method="post" class="acts" onsubmit="return confirm('إرجاع اللعبة للبطاقات الافتراضية وإغلاقها للزوار؟ تُحذف كل الأقسام والبطاقات التي أضفتها أو عدّلتها.')">
       <input type="hidden" name="action" value="reset" />
-      <button class="abtn danger" type="submit">إرجاع المحتوى الأول</button>
+      <button class="abtn danger" type="submit">إرجاع البطاقات الافتراضية</button>
     </form>
   </div>
 </Admin>
 <style>
+  .newdeck { border: 2px solid var(--color-brand); padding: 1rem 1.25rem; }
+  .newdeck h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+  .newdeck p { margin: 0 0 0.5rem; }
+  .newdeck .acts form { display: inline; }
   .sec { font-family: var(--font-body); font-size: 1.15rem; font-weight: 800; margin: 1.5rem 0 0.75rem; }
   .prod { padding: 0; overflow: hidden; scroll-margin-top: 70px; }
   .prod summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; padding: 1rem 1.25rem; list-style: none; }

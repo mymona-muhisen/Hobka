@@ -302,11 +302,11 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
 </Base>
 
 <script>
-  type Card = { id: string; text: string; title?: string; secs?: number; action?: string };
+  type Card = { id: string; text: string; title?: string; secs?: number; hold?: boolean; action?: string };
   type Sec = { id: string; name: string; face: string; note: string; style: string; mode: 'pick' | 'with' | 'instead'; with?: string; cards: Card[] };
   type Data = { minPlayers: number; maxPlayers: number; turns: number; shields: number; swaps: number; stars?: boolean; sections: Sec[] };
   type Drawn = { sec: Sec; card: Card; n: number };
-  type Player = { n: string; sh: number; sw: number; turns: number; stars: number };
+  type Player = { n: string; sh: number; sw: number; turns: number; stars: number; lost: number };
 
   const D: Data = JSON.parse(document.getElementById('game-data')!.textContent || '{}');
   const $ = (id: string) => document.getElementById(id)!;
@@ -400,8 +400,9 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
     let timer: ReturnType<typeof setInterval> | null = null;
     let G: {
       pl: Player[]; cur: number; turn: number; decks: Record<string, { c: Card; n: number }[]>; played: number;
-      stats: Record<string, number>; shieldsUsed: number; sh: boolean; st: boolean; alts: number;
-      hand: null | { main: Drawn; extra: Drawn[]; bonus: Drawn | null; phase: 'answer' | 'bonus'; who: number | null; alt: boolean };
+      stats: Record<string, number>; shieldsUsed: number; sh: boolean; st: boolean; alts: number; lost: number;
+      /** out: نتيجة المؤقت. lose = انتهى الوقت قبل أن ينهي فخسر الدور، win = صمد حتى نهاية الوقت */
+      hand: null | { main: Drawn; extra: Drawn[]; bonus: Drawn | null; phase: 'answer' | 'bonus'; who: number | null; alt: boolean; out: null | 'lose' | 'win' };
     };
 
     // ── setup
@@ -428,8 +429,8 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
     function newGame() {
       const sh = D.shields > 0 && opt('useSh'), st = !!D.stars && opt('useSt');
       G = {
-        pl: names.map((n, i) => ({ n: n || 'لاعب ' + (i + 1), sh: sh ? D.shields : 0, sw: 0, turns: 0, stars: 0 })),
-        cur: 0, turn: 1, decks: {}, played: 0, stats: {}, shieldsUsed: 0, sh, st, alts: 0, hand: null,
+        pl: names.map((n, i) => ({ n: n || 'لاعب ' + (i + 1), sh: sh ? D.shields : 0, sw: 0, turns: 0, stars: 0, lost: 0 })),
+        cur: 0, turn: 1, decks: {}, played: 0, stats: {}, shieldsUsed: 0, sh, st, alts: 0, lost: 0, hand: null,
       };
       show('game'); nextView();
     }
@@ -464,7 +465,7 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-p]');
       if (!b) return;
       const sec = picks.find((s) => s.id === b.dataset.p)!;
-      G.hand = { main: draw(sec), extra: followers(sec.id).map(draw), bonus: null, phase: 'answer', who: null, alt: false };
+      G.hand = { main: draw(sec), extra: followers(sec.id).map(draw), bonus: null, phase: 'answer', who: null, alt: false, out: null };
       renderPlay();
     });
 
@@ -480,8 +481,15 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       let cards = hand.map((d, i) => cardHTML(d, d.sec.face, i > 0 && d.card.action === 'shield' && G.sh ? 'glow' : '')).join('');
       if (h.bonus) cards += cardHTML(h.bonus, h.bonus.sec.face + ' للجميع', 'x');
       let tip = '', acts = '', pick = '';
-      const timers = hand.filter((d) => d.card.secs).map((d) => d.card.secs!);
-      if (h.phase === 'bonus') {
+      const timers = hand.filter((d) => d.card.secs).map((d) => d.card);
+      if (h.out) {
+        const gain = G.st ? (h.alt ? ' (+2 ★)' : ' (+1 ★)') : '';
+        $('whoSub').textContent = h.out === 'lose' ? 'انتهى الوقت!' : 'انتهى الوقت، وصمدت حتى النهاية!';
+        tip = h.out === 'lose' ? `خسر ${p.n} هذا الدور${G.st ? '، بلا نجوم' : ''}.` : `أحسنت يا ${p.n}!`;
+        acts = h.out === 'lose'
+          ? `<button type="button" class="b pri" data-a="lost">الدور التالي</button>`
+          : `<button type="button" class="b pri" data-a="done">الدور التالي${gain}</button>`;
+      } else if (h.phase === 'bonus') {
         $('whoSub').textContent = 'بطاقة إضافية: يجيب عنها كل اللاعبين بالترتيب';
         acts = `<button type="button" class="b pri" data-a="done">أجاب الجميع</button>`;
       } else {
@@ -502,7 +510,7 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
           ? `<button type="button" class="b pri" data-a="bonus">أجبت، اسحب بطاقة للجميع${gain}</button>`
           : `<button type="button" class="b pri" data-a="done">${h.alt ? 'نفّذت التحدي' : alts.length ? 'أجبت' : 'انتهى دوري'}${gain}</button>`;
         for (const x of alts) acts += `<button type="button" class="b alt" data-a="alt" data-s="${esc(x.id)}">بدلاً منها: ${esc(x.face)}${G.st ? ' (+2 ★)' : ''}</button>`;
-        for (const s of timers) acts += `<button type="button" class="b sec" data-a="timer" data-s="${s}">ابدأ المؤقت (${s} ثانية)</button>`;
+        for (const c of timers) acts += `<button type="button" class="b sec" data-a="timer" data-s="${c.secs}" data-h="${c.hold ? 1 : ''}">ابدأ المؤقت (${c.secs} ثانية)</button>`;
         if (h.extra.length && D.swaps > 0) {
           const used = p.sw >= D.swaps;
           acts += `<button type="button" class="b sec" data-a="swap" ${used ? 'disabled' : ''}>${used ? 'استخدمت التبديل' : 'بدّل ' + esc(h.extra.map((d) => d.sec.face).join(' و'))}</button>`;
@@ -512,20 +520,61 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       $('tbl').innerHTML = cards;
       $('pick').hidden = !pick; $('pick').innerHTML = pick;
       $('tip').textContent = tip;
+      $('tip').classList.toggle('out', h.out === 'lose');
       $('acts').innerHTML = acts;
     }
     function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
-    function startTimer(btn: HTMLButtonElement, s: number) {
-      stopTimer(); let n = s; btn.disabled = true; btn.textContent = n + '...';
-      timer = setInterval(() => { n--; if (n <= 0) { stopTimer(); btn.textContent = 'انتهى الوقت!'; return; } btn.textContent = n + '...'; }, 1000);
+    // جرس انتهاء الوقت: نغمتان ناعمتان تُصنعان في المتصفح، فلا ملف صوت يُحمَّل.
+    // يُجهَّز الصوت عند الضغط على «ابدأ المؤقت»، لأن المتصفحات لا تسمح بالصوت إلا بعد ضغطة.
+    let ac: AudioContext | null = null;
+    function audio() {
+      try {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!ac && AC) ac = new AC();
+        if (ac && ac.state === 'suspended') void ac.resume();
+      } catch { ac = null; }
+      return ac;
     }
-    function finishTurn(skipped: boolean) {
+    function bell() {
+      navigator.vibrate?.([180, 90, 180]);
+      const c = audio();
+      if (!c) return;
+      const t = c.currentTime, out = c.createGain();
+      out.gain.value = 0.3; out.connect(c.destination);
+      for (const at of [0, 0.4]) for (const [f, v, d] of [[880, 1, 1.6], [1320, 0.3, 1.1], [1760, 0.4, 0.9], [2640, 0.15, 0.5]]) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + at);
+        g.gain.exponentialRampToValueAtTime(v, t + at + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + at + d);
+        o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + d + 0.05);
+      }
+    }
+    function startTimer(btn: HTMLButtonElement, s: number, hold: boolean) {
+      stopTimer(); audio();
+      let n = s; btn.disabled = true; btn.textContent = n + '...';
+      if (hold && !document.querySelector('#acts [data-a="lost"]')) btn.insertAdjacentHTML('afterend', `<button type="button" class="b ghost" data-a="lost">لم أصمد: خسرت الدور</button>`);
+      timer = setInterval(() => {
+        n--;
+        if (n > 0) { btn.textContent = n + '...'; return; }
+        stopTimer(); bell();
+        if (!G.hand) return;
+        G.hand.out = hold ? 'win' : 'lose';
+        renderPlay();
+      }, 1000);
+    }
+    /** done = أجاب أو نفّذ، skip = تخطى بالدرع، lost = خسر الدور (انتهى الوقت أو لم يصمد): بلا نجوم ولا درع إضافي */
+    function finishTurn(how: 'done' | 'skip' | 'lost') {
+      stopTimer();
       const h = G.hand!, p = G.pl[G.cur];
-      if (skipped) { p.sh--; G.shieldsUsed++; }
+      if (how === 'skip') { p.sh--; G.shieldsUsed++; }
       else {
         for (const d of [h.main, ...h.extra, ...(h.bonus ? [h.bonus] : [])]) { G.stats[d.sec.id] = (G.stats[d.sec.id] ?? 0) + 1; G.played++; }
-        if (G.sh && [h.main, ...h.extra].some((d) => d.card.action === 'shield')) p.sh++;
-        if (G.st) p.stars += h.alt ? 2 : 1;
+        if (how === 'lost') { p.lost++; G.lost++; }
+        else {
+          if (G.sh && [h.main, ...h.extra].some((d) => d.card.action === 'shield')) p.sh++;
+          if (G.st) p.stars += h.alt ? 2 : 1;
+        }
       }
       p.turns++;
       if (G.turn >= D.turns) { endGame(); return; }
@@ -535,18 +584,19 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
       if (!b || b.disabled) return;
       const a = b.dataset.a, h = G.hand!, p = G.pl[G.cur];
-      if (a === 'done') finishTurn(false);
-      else if (a === 'skip') finishTurn(true);
+      if (a === 'done') finishTurn('done');
+      else if (a === 'skip') finishTurn('skip');
+      else if (a === 'lost') finishTurn('lost');
       else if (a === 'swap') { p.sw++; h.extra = h.extra.map((d) => draw(d.sec)); head(); renderPlay(); }
       else if (a === 'bonus') { h.bonus = draw(h.main.sec); h.phase = 'bonus'; renderPlay(); }
       else if (a === 'alt') {
         const sec = insteadOf(h.main.sec.id).find((x) => x.id === b.dataset.s);
         if (!sec) return;
         G.alts++;
-        G.hand = { main: draw(sec), extra: [], bonus: null, phase: 'answer', who: null, alt: true };
+        G.hand = { main: draw(sec), extra: [], bonus: null, phase: 'answer', who: null, alt: true, out: null };
         renderPlay();
       }
-      else if (a === 'timer') startTimer(b, +b.dataset.s!);
+      else if (a === 'timer') startTimer(b, +b.dataset.s!, b.dataset.h === '1');
     });
     $('pick').addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-f]');
@@ -566,6 +616,7 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       const rows: [number | string, string][] = G.st ? [...G.pl].sort((a, b) => b.stars - a.stars).map((p) => [`★ ${p.stars}`, p.n]) : [];
       rows.push(...D.sections.filter((s) => G.stats[s.id]).map((s) => [G.stats[s.id], s.name] as [number, string]));
       if (G.sh) rows.push([G.shieldsUsed, 'دروع استُخدمت']);
+      if (G.lost) rows.push([G.lost, G.lost === 1 ? 'دور خسره صاحبه' : 'أدوار خسرها أصحابها']);
       $('stats').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${esc(l)}</span></div>`).join('');
     }
     // ── full screen while playing: the play area covers the page, and the browser goes full screen where it can
@@ -820,6 +871,7 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
   .gm .acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 16px 0; }
   .gm .acts .sk img { width: 20px; }
   .gm .tip { text-align: center; font-size: 0.95rem; color: var(--soft); min-height: 22px; margin: 4px 0; }
+  .gm .tip.out { color: #b2436c; font-weight: 700; font-size: 1.05rem; }
   .gm .foot { border-top: 2px solid var(--line); margin-top: 24px; padding-top: 14px; font-size: 0.9rem; color: var(--soft); text-align: center; }
   .gm .end { text-align: center; max-width: 680px; margin: 20px auto; }
   .gm .end img { width: 120px; margin: 0 auto; }

@@ -62,6 +62,7 @@ if (Astro.request.method === 'POST') {
       c.title = g('title', LIMITS.title) || undefined;
       const secs = int('secs', 0, 600, 'المؤقت بالثواني');
       c.secs = secs || undefined;
+      c.hold = (secs > 0 && f.get('hold') === 'on') || undefined;
       const a = g('card_action', 10);
       c.action = a && a in ACTIONS ? (a as CardAction) : undefined;
     };
@@ -267,6 +268,7 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
               <div class="opts">
                 <label>عنوان صغير<input name="title" value={c.title ?? ''} maxlength={LIMITS.title} placeholder="اختياري" /></label>
                 <label>مؤقت (ثانية)<input name="secs" type="number" min="0" max="600" step="1" value={c.secs ?? ''} placeholder="بلا" /></label>
+                <label class="cb" title="مثل «ابقَ جاداً 20 ثانية»: انتهاء الوقت نجاح. بدونها ينتهي الوقت بخسارة الدور."><input type="checkbox" name="hold" checked={!!c.hold} />الهدف الصمود حتى ينتهي الوقت</label>
                 <label>ماذا تفعل؟<select name="card_action">{Object.entries(ACTIONS).map(([k, v]) => <option value={k} selected={(c.action ?? '') === k}>{v}</option>)}</select></label>
                 <label class="cb"><input type="checkbox" name="hidden" checked={!!c.hidden} />مخفية</label>
                 <label class="cb"><input type="checkbox" name="sample" checked={!!c.sample} />مثال للزوار</label>
@@ -288,6 +290,7 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
         <label class="cb wide"><input type="checkbox" name="each_line" />كل سطر بطاقة منفصلة (لإضافة عدة بطاقات مرة واحدة)</label>
         <label>عنوان صغير<input name="title" maxlength={LIMITS.title} placeholder="اختياري" /></label>
         <label>مؤقت (ثانية)<input name="secs" type="number" min="0" max="600" step="1" placeholder="بلا" /></label>
+        <label class="cb" title="مثل «ابقَ جاداً 20 ثانية»: انتهاء الوقت نجاح. بدونها ينتهي الوقت بخسارة الدور."><input type="checkbox" name="hold" />الهدف الصمود حتى ينتهي الوقت</label>
         <label class="wide">ماذا تفعل؟<select name="card_action">{Object.entries(ACTIONS).map(([k, v]) => <option value={k}>{v}</option>)}</select></label>
         <div class="acts wide"><button class="abtn primary" type="submit">إضافة إلى «{s.name}»</button></div>
       </form>

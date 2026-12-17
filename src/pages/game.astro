@@ -2,14 +2,30 @@
 import Base from '../layouts/Base.astro';
 import '../styles/game.css';
 import { loadGame, publicGame, sampleGame, sampleGroups } from '../lib/game';
-import { isAdmin } from '../lib/auth';
+import { isAdmin, sameOrigin, clientKey } from '../lib/auth';
+import { rateLimit } from '../lib/db';
+import { hasPass, cleanPass, redeemPass, passCookie, PASS_LEN } from '../lib/pass';
 
 export const prerender = false;
 
 const full = await loadGame();
-// closed to visitors (set in /admin/game): they see the sample cards only; the admin can still play to try it
+// An access code (made in /admin/game): typed in the form under the samples, or opened as a link /game?k=CODE.
+// A right code is kept in a cookie on this device, and the page opens again without the code in its address.
+const typed = Astro.request.method === 'POST' ? String((await Astro.request.formData()).get('k') ?? '') : Astro.url.searchParams.get('k');
+let keyError = '';
+if (typed !== null) {
+  if (Astro.request.method === 'POST' && !sameOrigin(Astro.request)) return new Response('Forbidden', { status: 403 });
+  if (full.open) return Astro.redirect('/game', 303);
+  const code = cleanPass(typed);
+  if (!(await rateLimit('pass:' + (await clientKey(Astro.request)), 20, 600))) keyError = 'محاولات كثيرة من هذا الجهاز. انتظروا قليلاً ثم جرّبوا.';
+  else if (code && (await redeemPass(code))) return new Response(null, { status: 303, headers: { Location: '/game#play', 'Set-Cookie': passCookie(code) } });
+  else keyError = 'هذا الرمز غير صحيح أو أُلغي. تأكدوا منه مع من أرسله لكم.';
+}
+// closed to visitors (set in /admin/game): they see the sample cards only; the admin can still play to try it,
+// and so can a person with an access code
 const admin = !full.open && (await isAdmin(Astro.request));
-const canPlay = full.open || admin;
+const pass = !full.open && !admin && (await hasPass(Astro.request));
+const canPlay = full.open || admin || pass;
 const game = canPlay ? publicGame(full) : sampleGame(full);
 const ready = canPlay && game.sections.some((s) => s.mode === 'pick');
 const groups = canPlay ? [] : sampleGroups(sampleGame(full));
@@ -65,7 +81,8 @@ const pileLead = deckPicks.length
   : '';
 // sections drawn "instead" of a pile (answer or dare), as the players see them
 const alts = game.sections.filter((s) => s.mode === 'instead');
-Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'public, max-age=60');
+// closed: what a device sees depends on its access code, so nothing is kept in a shared cache
+Astro.response.headers.set('Cache-Control', full.open ? 'public, max-age=60' : 'private, no-store');
 ---
 <Base lang="ar" title={`${game.title} | حبكة`} description={game.tagline || undefined} noindex>
   <section class="gm">
@@ -208,7 +225,14 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
       )}
       {!canPlay ? (
         groups.length === 0 ? (
-          <p class="box empty">اللعبة غير متاحة الآن. عودوا لاحقاً.</p>
+          <form method="post" action="/game#key" class="box empty keybox" id="key">
+            <p>اللعبة غير متاحة الآن. معكم رمز دخول؟</p>
+            <div class="row">
+              <input name="k" class="codein" dir="ltr" required minlength={PASS_LEN} maxlength={PASS_LEN + 3} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" aria-label="رمز الدخول" />
+              <button class="b pri" type="submit">افتح اللعبة</button>
+            </div>
+            <p class="oerr" role="alert">{keyError}</p>
+          </form>
         ) : (
           <div class="samples">
             <div class="sintro">
@@ -216,6 +240,15 @@ Astro.response.headers.set('Cache-Control', admin ? 'private, no-store' : 'publi
               {full.closedNote && <p class="note">{full.closedNote}</p>}
               <button class="b sec" id="flipAll" type="button">اقلبوا كل البطاقات</button>
             </div>
+            <form method="post" action="/game#key" class="box keybox" id="key">
+              <h2>معكم رمز دخول؟</h2>
+              <p class="note">اكتبوا الرمز الذي وصلكم من حبكة، فتُفتح اللعبة كاملة على هذا الجهاز.</p>
+              <div class="row">
+                <input name="k" class="codein" dir="ltr" required minlength={PASS_LEN} maxlength={PASS_LEN + 3} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" aria-label="رمز الدخول" aria-invalid={keyError ? 'true' : undefined} aria-describedby="keyErr" />
+                <button class="b pri" type="submit">افتح اللعبة</button>
+              </div>
+              <p class="oerr" id="keyErr" role="alert">{keyError}</p>
+            </form>
             {groups.map((g) => (
               <figure class="sgroup">
                 <figcaption>{g.label}</figcaption>

@@ -3,13 +3,17 @@ import Base from '../../layouts/Base.astro';
 import '../../styles/game.css';
 import { loadGame, publicGame } from '../../lib/game';
 import { isAdmin } from '../../lib/auth';
+import { hasPass } from '../../lib/pass';
 
 export const prerender = false;
 
-// Online rooms follow the game's access: open to visitors, or the admin trying it while it is closed.
+// Opening a room follows the game's access: open to visitors, the admin trying it, or a person with an access code
+// (made in /admin/game). Joining a room needs only its code, so whoever opens a room invites their friends.
 const full = await loadGame();
 const admin = !full.open && (await isAdmin(Astro.request));
-const canPlay = (full.open || admin) && full.online;
+const pass = !full.open && !admin && (await hasPass(Astro.request));
+const access = full.open || admin || pass;
+const canPlay = full.online;
 const g = publicGame(full);
 const ready = canPlay && g.sections.some((s) => s.mode === 'pick');
 // Only the piles' names, looks and card counts reach the page. Card text comes from the room, one drawn card at a time.
@@ -40,9 +44,15 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
           <div id="enter" class="setup on-enter">
             <div class="box">
               <h2>افتحوا غرفة</h2>
-              <p class="note">يفتحها واحد منكم، ثم يرسل رمزها لأصحابه.</p>
-              <label class="fld">اسمك<input id="cName" maxlength="16" autocomplete="off" placeholder="اسمك في اللعبة" /></label>
-              <button class="b pri start" id="create" type="button">افتح غرفة</button>
+              {access ? (
+                <>
+                  <p class="note">يفتحها واحد منكم، ثم يرسل رمزها لأصحابه.</p>
+                  <label class="fld">اسمك<input id="cName" maxlength="16" autocomplete="off" placeholder="اسمك في اللعبة" /></label>
+                  <button class="b pri start" id="create" type="button">افتح غرفة</button>
+                </>
+              ) : (
+                <p class="note">يفتح الغرفة من معه رمز دخول للعبة، ثم يرسل رمز الغرفة لأصحابه. <a href="/game#key">معك رمز دخول؟ اكتبه هنا</a></p>
+              )}
             </div>
             <div class="box">
               <h2>ادخلوا غرفة</h2>
@@ -156,7 +166,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
     const followers = (id: string) => M.sections.filter((s) => s.mode === 'with' && s.with === id);
     const insteadOf = (id: string) => M.sections.filter((s) => s.mode === 'instead' && s.with === id);
     const ERR: Record<string, string> = {
-      closed: 'اللعب أونلاين غير متاح الآن.',
+      closed: 'اللعب أونلاين غير متاح الآن. فتح غرفة يحتاج رمز دخول للعبة.',
       name: 'اكتبوا اسماً أولاً.',
       code: 'رمز الغرفة خمسة أحرف وأرقام، مثل K7MQ2.',
       no_room: 'لا توجد غرفة بهذا الرمز، أو انتهت.',
@@ -256,10 +266,11 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
       history.replaceState(null, '', location.pathname + '?r=' + code);
       take(j); poll(1500);
     }
-    $('create').onclick = () => enter('create');
+    // no create box for a visitor without access: they can still join a room by its code
+    document.getElementById('create')?.addEventListener('click', () => enter('create'));
     $('join').onclick = () => enter('join');
     for (const [inp, a] of [['cName', 'create'], ['jName', 'join'], ['jCode', 'join']] as const)
-      $(inp).addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') enter(a); });
+      document.getElementById(inp)?.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') enter(a); });
 
     // ── screens
     function show(id: string) {

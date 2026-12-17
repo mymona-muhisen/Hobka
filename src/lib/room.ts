@@ -326,7 +326,9 @@ export async function handle(body: Record<string, unknown>, ctx: Ctx): Promise<O
 
   if (a === 'create' || a === 'join') {
     const g = await ctx.game();
-    if (!g.allowed || !g.online) return fail('closed', 403);
+    // Opening a room needs access (game open, the admin, or an access code). Joining needs only the room's code:
+    // whoever opened the room invites their friends with it.
+    if (!g.online || (a === 'create' && !g.allowed)) return fail('closed', 403);
     const name = cleanName(body.name);
     if (!name) return fail('name', 400);
     if (!(await ctx.limit(a))) return fail('rate_limited', 429);

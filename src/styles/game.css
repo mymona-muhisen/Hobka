@@ -309,3 +309,10 @@ body.gm-fs .gm .on-head { display: none; }
 .gm .net { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); inset-inline: 12px; margin: 0 auto; max-width: 420px; text-align: center; background: var(--maroon); color: #fff; font-weight: 700; padding: 10px 14px; border-radius: 14px; z-index: 70; }
 .gm .on-link { margin-top: 12px; }
 .gm .on-link a { color: var(--maroon); font-weight: 800; }
+
+/* access code form under the sample cards (closed game) */
+.gm .keybox { max-width: 520px; margin: 1.25rem auto; text-align: center; scroll-margin-top: 80px; }
+.gm .keybox h2 { margin: 0 0 4px; }
+.gm .keybox .row { justify-content: center; margin-top: 10px; }
+.gm .keybox .codein { font: inherit; font-size: 1.3rem; font-weight: 800; letter-spacing: 0.15em; text-align: center; text-transform: uppercase; padding: 10px 12px; border: 2px solid var(--line); border-radius: 14px; width: min(100%, 14ch); }
+.gm .keybox .codein:focus { outline: 3px solid #f3b8cb; outline-offset: 1px; }

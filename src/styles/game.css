@@ -316,3 +316,12 @@ body.gm-fs .gm .on-head { display: none; }
 .gm .keybox .row { justify-content: center; margin-top: 10px; }
 .gm .keybox .codein { font: inherit; font-size: 1.3rem; font-weight: 800; letter-spacing: 0.15em; text-align: center; text-transform: uppercase; padding: 10px 12px; border: 2px solid var(--line); border-radius: 14px; width: min(100%, 14ch); }
 .gm .keybox .codein:focus { outline: 3px solid #f3b8cb; outline-offset: 1px; }
+
+/* online steps */
+.gm .onsteps { scroll-margin-top: 80px; }
+.gm .onsteps h2 { margin: 0 0 4px; }
+.gm .onsteps .on-safe { margin-top: 12px; }
+.gm .onsteps .row { margin-top: 12px; }
+.gm .samples .onsteps { max-width: 620px; margin: 1.25rem auto; }
+.gm .setup .onsteps { grid-column: 1 / -1; }
+.gm a.b { text-decoration: none; }

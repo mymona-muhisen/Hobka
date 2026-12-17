@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { db, rateLimit } from '../../lib/db';
 import { isAdmin, sameOrigin, clientKey } from '../../lib/auth';
 import { loadGame, publicGame } from '../../lib/game';
+import { hasPass } from '../../lib/pass';
 import { handle, ROOM_TTL_MS, type Room, type Store } from '../../lib/room';
 
 export const prerender = false;
@@ -63,7 +64,7 @@ export const POST: APIRoute = async ({ request }) => {
       now: () => Date.now(),
       async game() {
         const full = await loadGame();
-        const allowed = full.open || (await isAdmin(request));
+        const allowed = full.open || (await isAdmin(request)) || (await hasPass(request));
         const g = publicGame(full);
         return { allowed, online: full.online, turns: g.turns, shields: g.shields, swaps: g.swaps, stars: g.stars, minPlayers: g.minPlayers, maxPlayers: g.maxPlayers, sections: g.sections };
       },

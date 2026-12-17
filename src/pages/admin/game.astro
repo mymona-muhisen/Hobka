@@ -5,6 +5,7 @@ import {
   loadGame, saveGame, sanitizeGame, defaultGame, refreshDeck, DECK_VERSION, newSectionId, newCardId,
   STYLES, ACTIONS, LIMITS, SAMPLES_PER_SECTION, DEFAULT_CLOSED_NOTE, sampleGame, type Game, type GameSection, type GameCard, type CardAction, type GameStyle,
 } from '../../lib/game';
+import { listPasses, createPass, deletePass, cleanPass, showPass, LABEL_MAX, PASS_MAX } from '../../lib/pass';
 
 export const prerender = false;
 
@@ -26,6 +27,18 @@ if (Astro.request.method === 'POST') {
   const cid = g('cid', 30);
   openId = sid;
   try {
+    // access codes live in their own table: nothing of the game changes
+    if (action === 'pass_new') {
+      const label = g('label', LABEL_MAX);
+      if (!label) throw new Error('اكتبي لمن هذا الرمز، مثل اسم الشخص أو العائلة.');
+      const code = await createPass(label);
+      return Astro.redirect('/admin/game?ok=' + encodeURIComponent(`أُنشئ رمز «${label}»: ${showPass(code)}. انسخي الرابط وأرسليه.`) + '&new=' + code + '#passes', 303);
+    }
+    if (action === 'pass_delete') {
+      const code = cleanPass(g('code', 20));
+      const gone = code && (await deletePass(code));
+      return Astro.redirect('/admin/game?ok=' + encodeURIComponent(gone ? `أُلغي الرمز ${showPass(code)}. لم يعد يفتح اللعبة على أي جهاز.` : 'الرمز غير موجود.') + '#passes', 303);
+    }
     const game: Game = structuredClone(await loadGame());
     const sec = (): GameSection => {
       const s = game.sections.find((x) => x.id === sid);
@@ -164,6 +177,10 @@ if (Astro.request.method === 'POST') {
 }
 
 const game = await loadGame();
+const passes = await listPasses();
+const newPass = Astro.url.searchParams.get('new') ?? '';
+const passLink = (c: string) => `${Astro.url.origin}/game?k=${c}`;
+const day = (iso: string | null) => iso ? new Date(iso).toLocaleString('ar-SY', { timeZone: 'Asia/Damascus', dateStyle: 'medium', timeStyle: 'short' }) : '';
 const oldDeck = !!game.updatedAt && game.version < DECK_VERSION;
 const fresh = defaultGame();
 const freshCount = (id: string) => fresh.sections.find((x) => x.id === id)?.cards.length ?? 0;
@@ -216,11 +233,58 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
       <label class="cb"><input type="radio" name="open" value="0" checked={!game.open} />مغلقة: الزوار يرون بطاقات الأمثلة فقط</label>
       <label class="cb"><input type="radio" name="open" value="1" checked={game.open} />مفتوحة: أي زائر يلعب اللعبة كاملة</label>
     </fieldset>
-    <label class="cb wide"><input type="checkbox" name="online" checked={game.online} />اللعب أونلاين: يفتح أحدهم غرفة برمز، ويدخلها أصحابه كل واحد من جهازه (يعمل حين تكون اللعبة مفتوحة، ولك دائماً للتجربة)</label>
+    <label class="cb wide"><input type="checkbox" name="online" checked={game.online} />اللعب أونلاين: يفتح أحدهم غرفة برمز، ويدخلها أصحابه كل واحد من جهازه (يفتح الغرفة من يحق له اللعب: الكل حين تكون مفتوحة، أو من معه رمز دخول، وأنتِ دائماً)</label>
     <label class="wide">سطر يراه الزوار فوق الأمثلة<input name="closedNote" value={game.closedNote} maxlength="200" placeholder={DEFAULT_CLOSED_NOTE} /></label>
     <p class="wide muted">لاختيار الأمثلة: علّمي «مثال للزوار» على البطاقة (حتى {SAMPLES_PER_SECTION} في كل قسم). القسم الذي لا مثال فيه تظهر منه أول بطاقة. المفاجأة تظهر مع السؤال كما في اللعب.</p>
     <div class="acts wide"><button class="abtn primary" type="submit">حفظ</button><a class="abtn" href="/game" target="_blank">فتح صفحة اللعبة</a>{game.online && <a class="abtn" href="/game/online" target="_blank">فتح اللعب أونلاين</a>}</div>
   </form>
+
+  <h2 class="sec" id="passes">رموز الدخول</h2>
+  <div class="apanel passes">
+    <p class="muted">
+      {game.open
+        ? 'اللعبة مفتوحة للكل الآن، فلا حاجة للرموز. تعمل الرموز حين تكون اللعبة مغلقة.'
+        : 'اللعبة مغلقة للزوار، ومن معه رمز يلعبها كاملة ويفتح غرف أونلاين يدخلها أصحابه برمز الغرفة.'}
+      {' '}يُدخل الشخص الرمز مرة واحدة في صفحة اللعبة، أو يفتح الرابط، فيبقى الجهاز مفتوحاً. حذف الرمز يغلق اللعبة على كل جهاز دخل به.
+    </p>
+    <form method="post" class="pform pnew">
+      <input type="hidden" name="action" value="pass_new" />
+      <label class="wide">لمن هذا الرمز؟<input name="label" required maxlength={LABEL_MAX} placeholder="مثل: عائلة سارة، أو مدرسة النور" /></label>
+      <div class="acts"><button class="abtn primary" type="submit" disabled={passes.length >= PASS_MAX}>إنشاء رمز</button></div>
+    </form>
+    {passes.length === 0 ? (
+      <p class="muted">لا رموز بعد.</p>
+    ) : (
+      <ul class="plist">
+        {passes.map((p) => (
+          <li class={p.code === newPass ? 'pnew-row' : undefined}>
+            <div class="pmain">
+              <strong>{p.label}</strong>
+              <code dir="ltr">{showPass(p.code)}</code>
+              <span class="muted">{p.uses ? `استُخدم ${p.uses} مرة، آخرها ${day(p.last_at)}` : 'لم يُستخدم بعد'} · أُنشئ {day(p.created_at)}</span>
+            </div>
+            <div class="acts">
+              <input class="plink" dir="ltr" readonly value={passLink(p.code)} aria-label={`رابط رمز ${p.label}`} />
+              <button class="abtn sm pcopy" type="button" data-link={passLink(p.code)}>نسخ الرابط</button>
+              <form method="post" onsubmit={`return confirm('إلغاء رمز «${p.label.replace(/['"\\]/g, '')}»؟ تُغلق اللعبة على كل جهاز دخل به.')`}>
+                <input type="hidden" name="action" value="pass_delete" /><input type="hidden" name="code" value={p.code} />
+                <button class="abtn danger sm" type="submit">إلغاء الرمز</button>
+              </form>
+            </div>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+  <script is:inline>
+    document.querySelectorAll('.pcopy').forEach((b) => b.addEventListener('click', async () => {
+      const t = b.getAttribute('data-link');
+      try { await navigator.clipboard.writeText(t); b.textContent = 'نُسخ ✓'; }
+      catch { const i = b.parentElement.querySelector('.plink'); i.select(); document.execCommand('copy'); b.textContent = 'نُسخ ✓'; }
+      setTimeout(() => (b.textContent = 'نسخ الرابط'), 2000);
+    }));
+    document.querySelectorAll('.plink').forEach((i) => i.addEventListener('focus', () => i.select()));
+  </script>
 
   <h2 class="sec">الأقسام (الكومات)</h2>
   <p class="muted">القسم الذي «يختاره اللاعب» يظهر كومةً في دوره، مثل الأسئلة. القسم الذي «يُسحب مع» قسم آخر يأتي تلقائياً فوق بطاقته، مثل المفاجآت مع الأسئلة. والقسم الذي يُسحب «بدلاً من» قسم آخر يظهر زراً لمن لا يريد الإجابة، مثل التحديات بدلاً من الأسئلة. القسم المخفي أو الفارغ لا يظهر في اللعبة.</p>
@@ -359,6 +423,18 @@ const when = game.updatedAt ? new Date(game.updatedAt).toLocaleString('ar-SY', {
   .newdeck p { margin: 0 0 0.5rem; }
   .newdeck .acts form { display: inline; }
   .sec { font-family: var(--font-body); font-size: 1.15rem; font-weight: 800; margin: 1.5rem 0 0.75rem; }
+  #passes { scroll-margin-top: 70px; }
+  .passes .pnew { padding: 0.75rem 0 0; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .passes .pnew .wide { grid-column: auto; }
+  .plist { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+  .plist li { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1.5px solid var(--color-border); border-radius: 12px; }
+  .plist li.pnew-row { border-color: var(--color-brand); background: #fff7fa; }
+  .pmain { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
+  .pmain code { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.08em; }
+  .pmain .muted { font-size: 0.85rem; }
+  .plink { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.6rem; border: 1.5px solid var(--color-border); border-radius: 10px; flex: 1 1 14rem; min-width: 0; background: #faf8f6; }
+  .plist form { display: inline; }
+  @media (max-width: 560px) { .passes .pnew { grid-template-columns: 1fr; } }
   .prod { padding: 0; overflow: hidden; scroll-margin-top: 70px; }
   .prod summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; padding: 1rem 1.25rem; list-style: none; }
   .prod summary::-webkit-details-marker { display: none; }

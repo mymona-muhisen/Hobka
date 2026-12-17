@@ -97,6 +97,14 @@ const SCHEMA = [
     updated_at TEXT NOT NULL,
     expires_at INTEGER NOT NULL
   )`,
+  // access codes for the card game while it is closed to visitors (see lib/pass.ts)
+  `CREATE TABLE IF NOT EXISTS game_passes (
+    code TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    uses INTEGER NOT NULL DEFAULT 0,
+    last_at TEXT
+  )`,
   `CREATE TABLE IF NOT EXISTS rate_limits (
     key TEXT PRIMARY KEY,
     count INTEGER NOT NULL,
